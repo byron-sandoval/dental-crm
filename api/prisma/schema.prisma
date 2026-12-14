@@ -1,0 +1,391 @@
+// Dental CRM | PostgreSQL | Prisma 7
+// Usar prisma migrate deploy para instalar también las restricciones SQL de agenda.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TipoPrecio {
+  FIJO
+  DESDE
+  PREVIA_VALORACION
+}
+
+enum Origen {
+  WHATSAPP
+  PRESENCIAL
+  TELEFONO
+}
+
+enum EstadoCita {
+  PENDIENTE
+  CONFIRMADA
+  EN_ESPERA
+  EN_ATENCION
+  COMPLETADA
+  CANCELADA
+  AUSENTE
+  REPROGRAMADA
+}
+
+enum Actor {
+  PACIENTE
+  USUARIO
+  IA
+  SISTEMA
+}
+
+enum EstadoChat {
+  ABIERTA
+  PENDIENTE_HUMANO
+  CERRADA
+}
+
+enum ModoChat {
+  IA
+  HUMANO
+  PAUSADO
+}
+
+enum Remitente {
+  CONTACTO
+  IA
+  USUARIO
+  SISTEMA
+}
+
+enum TipoMensaje {
+  TEXTO
+  AUDIO
+  IMAGEN
+  DOCUMENTO
+  BOTON
+  PLANTILLA
+}
+
+enum EstadoMensaje {
+  RECIBIDO
+  PENDIENTE
+  ENVIADO
+  ENTREGADO
+  LEIDO
+  FALLIDO
+}
+
+enum TipoRecordatorio {
+  PREVIO_24H
+  PREVIO_12H
+  PREVIO_3H
+  PREVIO_1H
+}
+
+enum EstadoRecordatorio {
+  PENDIENTE
+  PROCESANDO
+  ENVIADO
+  FALLIDO
+  CANCELADO
+}
+
+model Usuario {
+  id             String          @id @default(uuid()) @db.Uuid
+  auth0_id       String          @unique
+  nombres        String
+  apellidos      String
+  correo         String          @unique
+  telefono       String?
+  activo         Boolean         @default(true)
+  creado_en      DateTime        @default(now()) @db.Timestamptz(3)
+  actualizado_en DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  odontologo     Odontologo?
+  bloqueos       BloqueoAgenda[]
+  citas          Cita[]
+  cambios        HistorialCita[]
+  conversaciones Conversacion[]
+  mensajes       Mensaje[]
+
+  @@map("usuarios")
+}
+
+model ConfiguracionClinica {
+  id                          String   @id @default(uuid()) @db.Uuid
+  nombre                      String
+  descripcion                 String?
+  logo_url                    String?
+  telefono                    String
+  whatsapp                    String
+  correo                      String?
+  direccion                   String
+  google_maps_url             String?
+  zona_horaria                String   @default("America/Managua")
+  moneda                      String   @default("NIO") @db.VarChar(3)
+  metodos_pago                String[] @default([])
+  anticipacion_minima_minutos Int      @default(60)
+  dias_maximos_reserva        Int      @default(60)
+  minutos_entre_citas         Int      @default(0)
+  actualizado_en              DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("configuracion_clinica")
+}
+
+model HorarioClinica {
+  id          String   @id @default(uuid()) @db.Uuid
+  dia_semana  Int      @db.SmallInt
+  hora_inicio DateTime @db.Time(0)
+  hora_fin    DateTime @db.Time(0)
+  activo      Boolean  @default(true)
+
+  @@unique([dia_semana, hora_inicio])
+  @@map("horarios_clinica")
+}
+
+model ExcepcionHorario {
+  id          String    @id @default(uuid()) @db.Uuid
+  fecha       DateTime  @unique @db.Date
+  motivo      String
+  cerrado     Boolean   @default(true)
+  hora_inicio DateTime? @db.Time(0)
+  hora_fin    DateTime? @db.Time(0)
+
+  @@map("excepciones_horario")
+}
+
+model Odontologo {
+  id                 String               @id @default(uuid()) @db.Uuid
+  usuario_id         String               @unique @db.Uuid
+  usuario            Usuario              @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+  especialidad       String
+  codigo_profesional String?              @unique
+  descripcion        String?
+  color_agenda       String               @default("#2563EB")
+  acepta_citas       Boolean              @default(true)
+  horarios           HorarioOdontologo[]
+  bloqueos           BloqueoAgenda[]
+  servicios          OdontologoServicio[]
+
+  @@map("odontologos")
+}
+
+model HorarioOdontologo {
+  id            String     @id @default(uuid()) @db.Uuid
+  odontologo_id String     @db.Uuid
+  odontologo    Odontologo @relation(fields: [odontologo_id], references: [id], onDelete: Restrict)
+  dia_semana    Int        @db.SmallInt
+  hora_inicio   DateTime   @db.Time(0)
+  hora_fin      DateTime   @db.Time(0)
+  activo        Boolean    @default(true)
+
+  @@unique([odontologo_id, dia_semana, hora_inicio])
+  @@map("horarios_odontologos")
+}
+
+model BloqueoAgenda {
+  id            String     @id @default(uuid()) @db.Uuid
+  odontologo_id String     @db.Uuid
+  odontologo    Odontologo @relation(fields: [odontologo_id], references: [id], onDelete: Restrict)
+  fecha_inicio  DateTime   @db.Timestamptz(3)
+  fecha_fin     DateTime   @db.Timestamptz(3)
+  motivo        String
+  creado_por    String     @db.Uuid
+  autor         Usuario    @relation(fields: [creado_por], references: [id], onDelete: Restrict)
+  creado_en     DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([odontologo_id, fecha_inicio])
+  @@map("bloqueos_agenda")
+}
+
+model Servicio {
+  id                 String               @id @default(uuid()) @db.Uuid
+  nombre             String               @unique
+  descripcion        String?
+  precio             Decimal?             @db.Decimal(12, 2)
+  tipo_precio        TipoPrecio
+  duracion_minutos   Int
+  requisitos         String?
+  permite_reserva_ia Boolean              @default(false)
+  activo             Boolean              @default(true)
+  creado_en          DateTime             @default(now()) @db.Timestamptz(3)
+  actualizado_en     DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  odontologos        OdontologoServicio[]
+
+  @@map("servicios")
+}
+
+model OdontologoServicio {
+  odontologo_id String     @db.Uuid
+  odontologo    Odontologo @relation(fields: [odontologo_id], references: [id], onDelete: Restrict)
+  servicio_id   String     @db.Uuid
+  servicio      Servicio   @relation(fields: [servicio_id], references: [id], onDelete: Restrict)
+  activo        Boolean    @default(true)
+  citas         Cita[]
+
+  @@id([odontologo_id, servicio_id])
+  @@map("odontologo_servicios")
+}
+
+model Paciente {
+  id                   String         @id @default(uuid()) @db.Uuid
+  nombres              String
+  apellidos            String
+  telefono             String
+  correo               String?
+  fecha_nacimiento     DateTime?      @db.Date
+  observaciones        String?
+  origen               Origen
+  acepta_recordatorios Boolean        @default(false)
+  consentimiento_en    DateTime?      @db.Timestamptz(3)
+  activo               Boolean        @default(true)
+  creado_en            DateTime       @default(now()) @db.Timestamptz(3)
+  actualizado_en       DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  citas                Cita[]
+  conversaciones       Conversacion[]
+
+  @@index([telefono])
+  @@map("pacientes")
+}
+
+model Cita {
+  id                       String             @id @default(uuid()) @db.Uuid
+  codigo                   String             @unique @default(cuid())
+  paciente_id              String             @db.Uuid
+  paciente                 Paciente           @relation(fields: [paciente_id], references: [id], onDelete: Restrict)
+  odontologo_id            String             @db.Uuid
+  servicio_id              String             @db.Uuid
+  prestacion               OdontologoServicio @relation(fields: [odontologo_id, servicio_id], references: [odontologo_id, servicio_id], onDelete: Restrict, onUpdate: Restrict)
+  fecha_inicio             DateTime           @db.Timestamptz(3)
+  fecha_fin                DateTime           @db.Timestamptz(3)
+  estado                   EstadoCita         @default(PENDIENTE)
+  origen                   Origen
+  observaciones            String?
+  requiere_revision_medica Boolean            @default(false)
+  motivo_cancelacion       String?
+  confirmada_en            DateTime?          @db.Timestamptz(3)
+  llegada_en               DateTime?          @db.Timestamptz(3)
+  atencion_inicio          DateTime?          @db.Timestamptz(3)
+  completada_en            DateTime?          @db.Timestamptz(3)
+  cancelada_en             DateTime?          @db.Timestamptz(3)
+  cita_anterior_id         String?            @unique @db.Uuid
+  anterior                 Cita?              @relation("Cambio", fields: [cita_anterior_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  siguiente                Cita?              @relation("Cambio")
+  creado_por               String?            @db.Uuid
+  autor                    Usuario?           @relation(fields: [creado_por], references: [id], onDelete: Restrict)
+  creado_en                DateTime           @default(now()) @db.Timestamptz(3)
+  actualizado_en           DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  historial                HistorialCita[]
+  recordatorios            Recordatorio[]
+
+  @@index([fecha_inicio, estado])
+  @@index([odontologo_id, fecha_inicio])
+  @@index([paciente_id, fecha_inicio])
+  @@map("citas")
+}
+
+model HistorialCita {
+  id              String      @id @default(uuid()) @db.Uuid
+  cita_id         String      @db.Uuid
+  cita            Cita        @relation(fields: [cita_id], references: [id], onDelete: Restrict)
+  estado_anterior EstadoCita?
+  estado_nuevo    EstadoCita
+  realizado_por   Actor
+  usuario_id      String?     @db.Uuid
+  usuario         Usuario?    @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+  motivo          String?
+  creado_en       DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([cita_id, creado_en])
+  @@map("historial_citas")
+}
+
+model Conversacion {
+  id                        String     @id @default(uuid()) @db.Uuid
+  paciente_id               String?    @db.Uuid
+  paciente                  Paciente?  @relation(fields: [paciente_id], references: [id], onDelete: Restrict)
+  telefono                  String
+  nombre_contacto           String?
+  usuario_asignado_id       String?    @db.Uuid
+  asignado                  Usuario?   @relation(fields: [usuario_asignado_id], references: [id], onDelete: Restrict)
+  estado                    EstadoChat @default(ABIERTA)
+  modo                      ModoChat   @default(IA)
+  ultimo_mensaje_en         DateTime?  @db.Timestamptz(3)
+  ultimo_mensaje_cliente_en DateTime?  @db.Timestamptz(3)
+  solicitud_humano_en       DateTime?  @db.Timestamptz(3)
+  cerrada_en                DateTime?  @db.Timestamptz(3)
+  creado_en                 DateTime   @default(now()) @db.Timestamptz(3)
+  mensajes                  Mensaje[]
+
+  @@index([telefono, creado_en])
+  @@index([estado, ultimo_mensaje_en])
+  @@map("conversaciones")
+}
+
+model Mensaje {
+  id                  String        @id @default(uuid()) @db.Uuid
+  conversacion_id     String        @db.Uuid
+  conversacion        Conversacion  @relation(fields: [conversacion_id], references: [id], onDelete: Restrict)
+  whatsapp_message_id String?       @unique
+  remitente           Remitente
+  usuario_id          String?       @db.Uuid
+  usuario             Usuario?      @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+  tipo                TipoMensaje
+  contenido           String
+  estado              EstadoMensaje
+  fecha_mensaje       DateTime      @default(now()) @db.Timestamptz(3)
+  creado_en           DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([conversacion_id, fecha_mensaje])
+  @@map("mensajes")
+}
+
+model ConfiguracionIA {
+  id                    String   @id @default(uuid()) @db.Uuid
+  nombre_asistente      String
+  mensaje_bienvenida    String
+  mensaje_fuera_horario String
+  mensaje_sin_respuesta String
+  mensaje_transferencia String
+  permite_reservar      Boolean  @default(true)
+  permite_cancelar      Boolean  @default(true)
+  permite_reprogramar   Boolean  @default(true)
+  disponible_24h        Boolean  @default(true)
+  activo                Boolean  @default(false)
+  actualizado_en        DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("configuracion_ia")
+}
+
+model Conocimiento {
+  id             String   @id @default(uuid()) @db.Uuid
+  categoria      String
+  pregunta       String   @unique
+  respuesta      String
+  activo         Boolean  @default(true)
+  creado_en      DateTime @default(now()) @db.Timestamptz(3)
+  actualizado_en DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("base_conocimiento")
+}
+
+model Recordatorio {
+  id              String             @id @default(uuid()) @db.Uuid
+  cita_id         String             @db.Uuid
+  cita            Cita               @relation(fields: [cita_id], references: [id], onDelete: Restrict)
+  bullmq_job_id   String?            @unique
+  tipo            TipoRecordatorio
+  programado_para DateTime           @db.Timestamptz(3)
+  enviado_en      DateTime?          @db.Timestamptz(3)
+  estado          EstadoRecordatorio @default(PENDIENTE)
+  intentos        Int                @default(0)
+  ultimo_error    String?
+  creado_en       DateTime           @default(now()) @db.Timestamptz(3)
+  actualizado_en  DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([cita_id, tipo])
+  @@index([estado, programado_para])
+  @@map("recordatorios")
+}
