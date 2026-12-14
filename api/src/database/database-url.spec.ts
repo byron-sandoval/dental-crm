@@ -1,7 +1,5 @@
 import { databaseUrl } from './database-url';
 
-jest.mock('dotenv', () => ({ config: jest.fn() }));
-
 describe('databaseUrl', () => {
   beforeEach(() => {
     jest.replaceProperty(process, 'env', {});

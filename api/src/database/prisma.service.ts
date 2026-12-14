@@ -1,15 +1,13 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
-import { databaseUrl } from './database-url';
+import { ConfigService } from '@nestjs/config';
+import type { Environment } from '../config/environment';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
-  constructor() {
-    const connectionString = databaseUrl();
-    if (!connectionString) {
-      throw new Error('Definí POSTGRES_PASSWORD o DATABASE_URL en el .env de la raíz');
-    }
+  constructor(config: ConfigService<Environment, true>) {
+    const connectionString = config.get('DATABASE_URL', { infer: true });
     super({ adapter: new PrismaPg({ connectionString }) });
   }
 

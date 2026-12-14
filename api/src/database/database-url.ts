@@ -1,11 +1,12 @@
-import { resolve } from 'node:path';
-import { config } from 'dotenv';
+import { port } from '../config/port';
 
-export function databaseUrl(): string | undefined {
-  config({ path: resolve(__dirname, '../../../.env'), quiet: true });
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+export function databaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  if (env.DATABASE_URL) return env.DATABASE_URL;
 
-  const password = process.env.POSTGRES_PASSWORD;
-  if (!password) return undefined;
-  return `postgresql://postgres:${encodeURIComponent(password)}@127.0.0.1:5433/dental_crm`;
+  const password = env.POSTGRES_PASSWORD;
+  if (!password?.trim()) return undefined;
+  const dbPort = port('POSTGRES_PORT', env.POSTGRES_PORT ?? '5433');
+  return `postgresql://postgres:${encodeURIComponent(password)}@127.0.0.1:${dbPort}/dental_crm`;
 }

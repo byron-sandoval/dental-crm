@@ -1,0 +1,50 @@
+import { databaseUrl } from '../database/database-url';
+
+import { port } from './port';
+
+export function validateEnvironment(env: NodeJS.ProcessEnv) {
+  const mode = env.NODE_ENV ?? 'development';
+  if (!['development', 'test', 'production'].includes(mode)) {
+    throw new Error('NODE_ENV debe ser development, test o production');
+  }
+
+  const frontend = URL.parse(env.FRONTEND_URL ?? 'http://localhost:3000');
+  if (
+    !frontend ||
+    !['http:', 'https:'].includes(frontend.protocol) ||
+    frontend.username ||
+    frontend.password ||
+    frontend.pathname !== '/' ||
+    frontend.search ||
+    frontend.hash
+  ) {
+    throw new Error('FRONTEND_URL debe ser un origen HTTP o HTTPS sin ruta');
+  }
+
+  const url = databaseUrl(env);
+  const db = url && URL.parse(url);
+  if (
+    !db ||
+    !db.hostname ||
+    !['postgresql:', 'postgres:'].includes(db.protocol)
+  ) {
+    throw new Error('Revisá POSTGRES_PASSWORD o DATABASE_URL');
+  }
+
+  const host = env.REDIS_HOST ?? '127.0.0.1';
+  if (!host.trim() || /[\s/]/.test(host))
+    throw new Error('REDIS_HOST inválido');
+  if (!env.REDIS_PASSWORD?.trim()) throw new Error('Falta REDIS_PASSWORD');
+
+  return {
+    NODE_ENV: mode,
+    PORT: port('PORT', env.PORT ?? '3001'),
+    FRONTEND_URL: frontend.origin,
+    DATABASE_URL: url,
+    REDIS_HOST: host,
+    REDIS_PORT: port('REDIS_PORT', env.REDIS_PORT ?? '6379'),
+    REDIS_PASSWORD: env.REDIS_PASSWORD,
+  };
+}
+
+export type Environment = ReturnType<typeof validateEnvironment>;
