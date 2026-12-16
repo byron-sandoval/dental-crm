@@ -1,7 +1,12 @@
 import { validateEnvironment } from './environment';
 
 describe('validateEnvironment', () => {
-  const env = { POSTGRES_PASSWORD: 'test', REDIS_PASSWORD: 'test' };
+  const env = {
+    POSTGRES_PASSWORD: 'test',
+    REDIS_PASSWORD: 'test',
+    AUTH0_DOMAIN: 'example.us.auth0.com',
+    AUTH0_AUDIENCE: 'https://api.example.com/',
+  };
 
   it('uses local defaults and numeric ports', () => {
     expect(validateEnvironment(env)).toMatchObject({
@@ -9,6 +14,8 @@ describe('validateEnvironment', () => {
       FRONTEND_URL: 'http://localhost:3000',
       REDIS_PORT: 6379,
       NODE_ENV: 'development',
+      AUTH0_DOMAIN: env.AUTH0_DOMAIN,
+      AUTH0_AUDIENCE: env.AUTH0_AUDIENCE,
     });
   });
 
@@ -27,6 +34,12 @@ describe('validateEnvironment', () => {
     ['REDIS_PASSWORD', ''],
     ['REDIS_HOST', ''],
     ['REDIS_PORT', '65536'],
+    ['AUTH0_DOMAIN', ''],
+    ['AUTH0_DOMAIN', 'https://example.us.auth0.com'],
+    ['AUTH0_DOMAIN', 'example.us.auth0.com/path'],
+    ['AUTH0_AUDIENCE', ''],
+    ['AUTH0_AUDIENCE', 'http://api.example.com'],
+    ['AUTH0_AUDIENCE', 'api.example.com'],
   ])('rejects invalid %s', (key, value) => {
     expect(() => validateEnvironment({ ...env, [key]: value })).toThrow(key);
   });

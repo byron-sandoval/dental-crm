@@ -1,5 +1,5 @@
+import { isFQDN, isURL } from 'class-validator';
 import { databaseUrl } from '../database/database-url';
-
 import { port } from './port';
 
 export function validateEnvironment(env: NodeJS.ProcessEnv) {
@@ -36,6 +36,23 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     throw new Error('REDIS_HOST inválido');
   if (!env.REDIS_PASSWORD?.trim()) throw new Error('Falta REDIS_PASSWORD');
 
+  const domain = env.AUTH0_DOMAIN;
+  if (!domain || !isFQDN(domain)) {
+    throw new Error('AUTH0_DOMAIN debe ser un dominio sin protocolo ni ruta');
+  }
+
+  const audience = env.AUTH0_AUDIENCE;
+  if (
+    !audience ||
+    !isURL(audience, {
+      protocols: ['https'],
+      require_protocol: true,
+      disallow_auth: true,
+    })
+  ) {
+    throw new Error('AUTH0_AUDIENCE debe ser el identificador HTTPS de la API');
+  }
+
   return {
     NODE_ENV: mode,
     PORT: port('PORT', env.PORT ?? '3001'),
@@ -44,6 +61,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     REDIS_HOST: host,
     REDIS_PORT: port('REDIS_PORT', env.REDIS_PORT ?? '6379'),
     REDIS_PASSWORD: env.REDIS_PASSWORD,
+    AUTH0_DOMAIN: domain,
+    AUTH0_AUDIENCE: audience,
   };
 }
 
