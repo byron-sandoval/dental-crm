@@ -7,6 +7,7 @@ import { ClinicHoursModule } from './modules/clinic-hours/clinic-hours.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { DentistServicesModule } from './modules/dentist-services/dentist-services.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
+import { ScheduleExceptionsModule } from './modules/schedule-exceptions/schedule-exceptions.module';
 import { ServicesModule } from './modules/services/services.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -21,6 +22,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     ClinicModule,
     ClinicHoursModule,
+    ScheduleExceptionsModule,
     DentistsModule,
     ServicesModule,
     DentistServicesModule,
