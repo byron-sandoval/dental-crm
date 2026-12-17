@@ -165,6 +165,7 @@ model Odontologo {
   descripcion        String?
   color_agenda       String               @default("#2563EB")
   acepta_citas       Boolean              @default(true)
+  activo             Boolean              @default(true)
   horarios           HorarioOdontologo[]
   bloqueos           BloqueoAgenda[]
   servicios          OdontologoServicio[]

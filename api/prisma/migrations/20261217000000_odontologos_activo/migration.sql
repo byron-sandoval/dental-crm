@@ -1,0 +1,1 @@
+ALTER TABLE "odontologos" ADD COLUMN "activo" BOOLEAN NOT NULL DEFAULT true;
