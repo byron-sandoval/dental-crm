@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { resolve } from 'node:path';
 import { validateEnvironment } from './config/environment';
 import { AuthModule } from './modules/auth/auth.module';
+import { ClinicHoursModule } from './modules/clinic-hours/clinic-hours.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { DentistServicesModule } from './modules/dentist-services/dentist-services.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
@@ -19,6 +20,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     ClinicModule,
+    ClinicHoursModule,
     DentistsModule,
     ServicesModule,
     DentistServicesModule,
