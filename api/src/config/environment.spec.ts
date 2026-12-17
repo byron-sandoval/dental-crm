@@ -6,6 +6,9 @@ describe('validateEnvironment', () => {
     REDIS_PASSWORD: 'test',
     AUTH0_DOMAIN: 'example.us.auth0.com',
     AUTH0_AUDIENCE: 'https://api.example.com/',
+    AUTH0_M2M_CLIENT_ID: 'test',
+    AUTH0_M2M_CLIENT_SECRET: 'test',
+    AUTH0_M2M_AUDIENCE: 'https://example.us.auth0.com/api/v2/',
   };
 
   it('uses local defaults and numeric ports', () => {
@@ -40,6 +43,9 @@ describe('validateEnvironment', () => {
     ['AUTH0_AUDIENCE', ''],
     ['AUTH0_AUDIENCE', 'http://api.example.com'],
     ['AUTH0_AUDIENCE', 'api.example.com'],
+    ['AUTH0_M2M_CLIENT_ID', ''],
+    ['AUTH0_M2M_CLIENT_SECRET', ''],
+    ['AUTH0_M2M_AUDIENCE', 'https://other.example.com/api/v2/'],
   ])('rejects invalid %s', (key, value) => {
     expect(() => validateEnvironment({ ...env, [key]: value })).toThrow(key);
   });

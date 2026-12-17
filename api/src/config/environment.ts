@@ -53,6 +53,16 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     throw new Error('AUTH0_AUDIENCE debe ser el identificador HTTPS de la API');
   }
 
+  if (!env.AUTH0_M2M_CLIENT_ID?.trim())
+    throw new Error('Falta AUTH0_M2M_CLIENT_ID');
+  if (!env.AUTH0_M2M_CLIENT_SECRET?.trim())
+    throw new Error('Falta AUTH0_M2M_CLIENT_SECRET');
+  if (env.AUTH0_M2M_AUDIENCE !== `https://${domain}/api/v2/`) {
+    throw new Error(
+      'AUTH0_M2M_AUDIENCE debe corresponder a la Management API del dominio de Auth0',
+    );
+  }
+
   return {
     NODE_ENV: mode,
     PORT: port('PORT', env.PORT ?? '3001'),
@@ -63,6 +73,11 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     REDIS_PASSWORD: env.REDIS_PASSWORD,
     AUTH0_DOMAIN: domain,
     AUTH0_AUDIENCE: audience,
+    AUTH0_M2M_CLIENT_ID: env.AUTH0_M2M_CLIENT_ID,
+    AUTH0_M2M_CLIENT_SECRET: env.AUTH0_M2M_CLIENT_SECRET,
+    AUTH0_M2M_AUDIENCE: env.AUTH0_M2M_AUDIENCE,
+    AUTH0_CONNECTION:
+      env.AUTH0_CONNECTION?.trim() || 'Username-Password-Authentication',
   };
 }
 
