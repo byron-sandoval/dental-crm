@@ -5,6 +5,7 @@ import { validateEnvironment } from './config/environment';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
+import { ServicesModule } from './modules/services/services.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     ClinicModule,
     DentistsModule,
+    ServicesModule,
   ],
 })
 export class AppModule {}
