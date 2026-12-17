@@ -9,5 +9,6 @@ import { Auth0ManagementService } from './auth0-management.service';
   imports: [PrismaModule],
   controllers: [UsersController],
   providers: [UsersService, UsersRepository, Auth0ManagementService],
+  exports: [Auth0ManagementService],
 })
 export class UsersModule {}
