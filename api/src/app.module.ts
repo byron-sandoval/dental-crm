@@ -6,6 +6,7 @@ import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClinicHoursModule } from './modules/clinic-hours/clinic-hours.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
 import { DentistServicesModule } from './modules/dentist-services/dentist-services.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
 import { PatientsModule } from './modules/patients/patients.module';
@@ -30,6 +31,7 @@ import { UsersModule } from './modules/users/users.module';
     DentistServicesModule,
     PatientsModule,
     AppointmentsModule,
+    ConversationsModule,
   ],
 })
 export class AppModule {}
