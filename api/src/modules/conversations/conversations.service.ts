@@ -1,0 +1,133 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, type Conversacion } from '../../generated/prisma/client';
+import { ConversationsRepository } from './conversations.repository';
+import type {
+  CreateConversationDto,
+  ListConversationsDto,
+  PageDto,
+} from './dto/conversations.dto';
+
+@Injectable()
+export class ConversationsService {
+  constructor(private readonly repo: ConversationsRepository) {}
+  list(query: ListConversationsDto) {
+    return this.repo.list(query);
+  }
+  async get(id: string, tx?: Prisma.TransactionClient) {
+    const chat = await this.repo.get(id, tx);
+    if (!chat) throw new NotFoundException('Conversación no encontrada');
+    return chat;
+  }
+  async messages(id: string, query: PageDto) {
+    await this.get(id);
+    return this.repo.messages(id, query);
+  }
+  private async write(
+    work: (tx: Prisma.TransactionClient) => Promise<Conversacion>,
+  ) {
+    try {
+      return await this.repo.transaction(work);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      )
+        throw new ConflictException(
+          'La conversación cambió. Actualizá la bandeja e intentá de nuevo.',
+        );
+      throw error;
+    }
+  }
+  private async checkPatient(
+    tx: Prisma.TransactionClient,
+    id: string | null | undefined,
+    phone: string,
+  ) {
+    if (id && !(await this.repo.patient(tx, id, phone)))
+      throw new NotFoundException(
+        'No se encontró un paciente activo con ese ID y teléfono',
+      );
+  }
+  create({ telefono, nombre_contacto, paciente_id }: CreateConversationDto) {
+    return this.write(async (tx) => {
+      if (await this.repo.active(tx, telefono))
+        throw new ConflictException(
+          'Ya hay una conversación abierta para este teléfono',
+        );
+      await this.checkPatient(tx, paciente_id, telefono);
+      return this.repo.create(tx, {
+        telefono: telefono.replace(/^\+/, ''),
+        nombre_contacto: nombre_contacto?.trim(),
+        paciente_id,
+      });
+    });
+  }
+  private change(
+    id: string,
+    userId: string,
+    changes: (
+      chat: Conversacion,
+      tx: Prisma.TransactionClient,
+    ) =>
+      | Prisma.ConversacionUncheckedUpdateInput
+      | Promise<Prisma.ConversacionUncheckedUpdateInput>,
+  ) {
+    return this.write(async (tx) => {
+      const chat = await this.get(id, tx);
+      if (chat.estado === 'CERRADA')
+        throw new ConflictException('La conversación ya está cerrada');
+      if (chat.usuario_asignado_id && chat.usuario_asignado_id !== userId)
+        throw new ConflictException(
+          'Otro usuario está atendiendo esta conversación',
+        );
+      return this.repo.update(tx, id, await changes(chat, tx));
+    });
+  }
+  link(id: string, userId: string, patientId: string | null) {
+    return this.change(id, userId, async (chat, tx) => {
+      await this.checkPatient(tx, patientId, chat.telefono);
+      return { paciente_id: patientId };
+    });
+  }
+  handoff(id: string, userId: string) {
+    return this.change(id, userId, (chat) => {
+      if (chat.modo !== 'IA')
+        throw new ConflictException('La atención automática ya está pausada');
+      return {
+        estado: 'PENDIENTE_HUMANO',
+        modo: 'PAUSADO',
+        solicitud_humano_en: new Date(),
+      };
+    });
+  }
+  take(id: string, userId: string) {
+    return this.change(id, userId, () => ({
+      estado: 'ABIERTA',
+      modo: 'HUMANO',
+      usuario_asignado_id: userId,
+    }));
+  }
+  resume(id: string, userId: string) {
+    return this.change(id, userId, (chat) => {
+      if (chat.modo === 'IA')
+        throw new ConflictException('La atención automática ya está activa');
+      return {
+        estado: 'ABIERTA',
+        modo: 'IA',
+        usuario_asignado_id: null,
+        solicitud_humano_en: null,
+      };
+    });
+  }
+  close(id: string, userId: string) {
+    return this.change(id, userId, () => ({
+      estado: 'CERRADA',
+      modo: 'PAUSADO',
+      cerrada_en: new Date(),
+    }));
+  }
+}
