@@ -1,6 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../database/prisma.service';
 import { AiService } from '../ai/ai.service';
+import { missingOffer } from '../ai/dialogue';
+import { offeredSlots } from '../ai/booking-dialogue';
 import { AppointmentSlotsService } from '../appointments/appointment-slots.service';
 import { WhatsAppAssistantService } from './whatsapp-assistant.service';
 import { WhatsAppMessagesService } from './whatsapp-messages.service';
@@ -23,7 +25,8 @@ describe('Atención automática de WhatsApp', () => {
   };
   const answer = jest.fn(),
     deliver = jest.fn(),
-    reserve = jest.fn();
+    reserve = jest.fn(),
+    search = jest.fn();
   let bot: WhatsAppAssistantService;
   const selection = { servicio_id: 's', date: '2027-01-04', time: '10:00' };
   beforeEach(async () => {
@@ -33,7 +36,7 @@ describe('Atención automática de WhatsApp', () => {
         WhatsAppAssistantService,
         { provide: PrismaService, useValue: db },
         { provide: AiService, useValue: { answer } },
-        { provide: AppointmentSlotsService, useValue: { reserve } },
+        { provide: AppointmentSlotsService, useValue: { reserve, search } },
         { provide: WhatsAppMessagesService, useValue: { deliver } },
       ],
     }).compile();
@@ -65,12 +68,69 @@ describe('Atención automática de WhatsApp', () => {
       transferir_recepcion: false,
     });
   });
+  it.each(['vigente', 'vencida', 'humano', 'otro tema'])(
+    'reintento de reserva con contexto %s',
+    async (scenario) => {
+      const now = new Date();
+      const offer = offeredSlots(
+        'Ortodoncia',
+        '2026-12-21',
+        ['13:00', '13:15'],
+        60,
+      ).respuesta;
+      const received = {
+        remitente: 'CONTACTO',
+        fecha_mensaje: now,
+        estado: 'RECIBIDO',
+      };
+      const sent = { remitente: 'IA', fecha_mensaje: now, estado: 'LEIDO' };
+      tx.configuracionIA.findFirst.mockResolvedValue({
+        activo: true,
+        mensaje_sin_respuesta: 'Sin información',
+      });
+      tx.conversacion.findUnique.mockResolvedValue({
+        telefono: '50588887777',
+        paciente_id: 'p',
+        ultimo_mensaje_cliente_en: now,
+        mensajes: [
+          { ...received, id: 'in', contenido: 'RESERVAR 13:00' },
+          { ...sent, contenido: missingOffer },
+          { ...received, contenido: 'RESERVAR 13:00' },
+          { ...sent, contenido: 'Sin información' },
+          {
+            ...received,
+            contenido:
+              scenario === 'otro tema' ? 'Otra pregunta' : 'RESERVA 13:00',
+          },
+          {
+            ...sent,
+            remitente: scenario === 'humano' ? 'USUARIO' : 'IA',
+            contenido: offer,
+            fecha_mensaje: new Date(
+              +now - (scenario === 'vencida' ? 31 : 6) * 60000,
+            ),
+          },
+        ],
+      });
+      await bot.reply('chat', 'in');
+      expect(answer.mock.calls[0][1] === offer).toBe(scenario === 'vigente');
+    },
+  );
   it('ignora mensajes anteriores y configuraciones desactivadas', async () => {
     await bot.reply('chat', 'otro');
     tx.configuracionIA.findFirst.mockResolvedValueOnce({ activo: false });
     await bot.reply('chat', 'in');
     expect(answer).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
+  });
+  it('no acepta un botón de otra oferta', async () => {
+    await bot.reply('chat', 'in', 'anterior');
+    expect(answer).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining('venció'),
+    );
   });
   it('abandona la respuesta si recepción toma el chat durante la consulta', async () => {
     answer.mockImplementationOnce(() => {
@@ -129,8 +189,20 @@ describe('Atención automática de WhatsApp', () => {
   it('no anuncia una reserva si otra persona tomó la hora', async () => {
     answer.mockResolvedValueOnce({ respuesta: 'Pendiente', selection });
     reserve.mockResolvedValueOnce(false);
+    tx.servicio.findUnique.mockResolvedValueOnce({
+      nombre: 'Ortodoncia',
+      duracion_minutos: 60,
+    });
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: ['11:00'],
+      dates: [],
+    });
     await bot.reply('chat', 'in');
     expect(reserve).toHaveBeenCalledWith(tx, selection, 'p');
+    expect(search).toHaveBeenCalledWith('s', selection.date, 'p', tx);
+    expect(deliver.mock.calls[0][1]).toContain('11:00 a. m.');
+    expect(deliver.mock.calls[0][1]).not.toContain('10:00 a. m.');
     expect(deliver).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'out' }),
       expect.stringContaining('ya no está disponible'),

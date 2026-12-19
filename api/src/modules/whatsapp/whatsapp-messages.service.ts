@@ -6,6 +6,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Environment } from '../../config/environment';
 import { ConversationsService } from '../conversations/conversations.service';
+import type { BookingMenu } from '../ai/booking-dialogue';
+import { bookingPayload } from './booking-menu';
 
 @Injectable()
 export class WhatsAppMessagesService {
@@ -41,7 +43,7 @@ export class WhatsAppMessagesService {
   }
 
   async deliver(
-    pending: { id: string; phone: string },
+    pending: { id: string; phone: string; menu?: BookingMenu },
     text: string,
     { token, version, phoneId } = this.credentials(),
   ) {
@@ -64,8 +66,7 @@ export class WhatsAppMessagesService {
           body: JSON.stringify({
             messaging_product: 'whatsapp',
             to: pending.phone,
-            type: 'text',
-            text: { body: text },
+            ...bookingPayload(pending.id, text, pending.menu),
             biz_opaque_callback_data: pending.id,
           }),
         },

@@ -10,6 +10,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Environment } from '../../config/environment';
 import { ConversationsService } from '../conversations/conversations.service';
 import { WhatsAppAssistantService } from './whatsapp-assistant.service';
+import { bookingReply } from './booking-menu';
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -104,8 +105,13 @@ export class WhatsAppService {
             );
         }
         for (const message of records(value.messages)) {
-          if (message.type !== 'text') continue;
-          const { from, id, text, timestamp } = message;
+          const choice =
+            message.type === 'interactive'
+              ? bookingReply(message.interactive)
+              : undefined;
+          if (message.type !== 'text' && !choice) continue;
+          const { from, id, timestamp } = message;
+          const text = choice ?? message.text;
           if (
             typeof from !== 'string' ||
             !/^\d{7,15}$/.test(from) ||
@@ -133,7 +139,11 @@ export class WhatsAppService {
             sentAt: new Date(Number(timestamp) * 1000),
           });
           if (incoming)
-            await this.assistant.reply(incoming.chatId, incoming.incomingId);
+            await this.assistant.reply(
+              incoming.chatId,
+              incoming.incomingId,
+              choice?.source,
+            );
         }
       }
     }

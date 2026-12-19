@@ -129,6 +129,30 @@ describe('WhatsApp webhook', () => {
       await service.receive(raw, sign(raw));
     expect(transaction).not.toHaveBeenCalled();
   });
+  it('procesa la selección firmada de una lista sin confiar en el título recibido', async () => {
+    const raw = payload([
+      {
+        ...message,
+        type: 'interactive',
+        interactive: {
+          type: 'list_reply',
+          list_reply: {
+            id: 'dalia:200de67d-99a8-442b-97b9-0c2f38036d45:2',
+            title: 'Sí, reservar',
+          },
+        },
+      },
+    ]);
+    await service.receive(raw, sign(raw));
+    expect(mensaje.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          contenido: 'Opción 2',
+          remitente: 'CONTACTO',
+        }),
+      }),
+    );
+  });
   it('abre una conversación sin asignar paciente y guarda el texto', async () => {
     const raw = payload();
     await service.receive(raw, sign(raw));

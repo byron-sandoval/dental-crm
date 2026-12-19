@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AiService, type AssistantReply } from '../ai/ai.service';
+import { suggestions } from '../ai/booking-dialogue';
+import { missingOffer, reservationTime } from '../ai/dialogue';
 import { AppointmentSlotsService } from '../appointments/appointment-slots.service';
 import { WhatsAppMessagesService } from './whatsapp-messages.service';
 
@@ -26,6 +28,7 @@ export class WhatsAppAssistantService {
     tx: Prisma.TransactionClient,
     id: string,
     incomingId: string,
+    fallback?: string,
   ) {
     const chat = await tx.conversacion.findUnique({
       where: { id, ...automatic },
@@ -35,7 +38,7 @@ export class WhatsAppAssistantService {
         ultimo_mensaje_cliente_en: true,
         mensajes: {
           orderBy: [{ creado_en: 'desc' }, { id: 'desc' }],
-          take: 2,
+          take: 8,
           select: {
             id: true,
             remitente: true,
@@ -46,7 +49,7 @@ export class WhatsAppAssistantService {
         },
       },
     });
-    const [incoming, prior] = chat?.mensajes ?? [];
+    const [incoming] = chat?.mensajes ?? [];
     if (
       !chat ||
       incoming?.id !== incomingId ||
@@ -56,37 +59,66 @@ export class WhatsAppAssistantService {
       return;
     const age = Date.now() - +incoming.fecha_mensaje;
     if (age > 24 * 3600000 || age < -60000) return;
-    const previous =
-      prior?.remitente === 'IA' &&
-      ['ENVIADO', 'ENTREGADO', 'LEIDO'].includes(prior.estado) &&
-      Date.now() - +prior.fecha_mensaje < 30 * 60000
-        ? prior.contenido
-        : '';
+    let previous = '';
+    const retry = reservationTime(incoming.contenido);
+    // Solo saltar pares de intento de reserva y respuesta de error.
+    for (let i = 1; i < chat.mensajes.length; i += 2) {
+      const prior = chat.mensajes[i];
+      if (
+        prior.remitente !== 'IA' ||
+        !['ENVIADO', 'ENTREGADO', 'LEIDO'].includes(prior.estado) ||
+        Date.now() - +prior.fecha_mensaje >= 30 * 60000
+      )
+        break;
+      const attempt = chat.mensajes[i + 1];
+      if (
+        retry &&
+        (prior.contenido === missingOffer || prior.contenido === fallback) &&
+        attempt?.remitente === 'CONTACTO' &&
+        reservationTime(attempt.contenido)
+      )
+        continue;
+      previous = prior.contenido;
+      break;
+    }
     return {
       phone: chat.telefono.replace(/^\+/, ''),
       paciente_id: chat.paciente_id,
       previous,
+      previousId: chat.mensajes[1]?.id,
       text: incoming.contenido,
     };
   }
 
-  async reply(id: string, incomingId: string) {
+  async reply(id: string, incomingId: string, source?: string) {
     let pendingId: string | undefined;
     try {
       const config = await this.db.configuracionIA.findFirst();
       if (!config?.activo) return;
-      const chat = await this.current(this.db, id, incomingId);
-      if (!chat) return;
-      const response = await this.ai.answer(
-        chat.text,
-        chat.previous,
-        config,
-        chat,
+      const chat = await this.current(
+        this.db,
+        id,
+        incomingId,
+        config.mensaje_sin_respuesta,
       );
+      if (!chat) return;
+      const response: AssistantReply =
+        source && (source !== chat.previousId || !chat.previous)
+          ? {
+              respuesta:
+                'Esa opción ya venció. Volvé a consultar los horarios antes de elegir.',
+              transferir_recepcion: false,
+            }
+          : await this.ai.answer(chat.text, chat.previous, config, chat);
       // La consulta externa puede tardar. Volver a verificar el turno antes de reservar o responder.
       const pending = await this.db.$transaction(
         async (tx) => {
-          const current = await this.current(tx, id, incomingId);
+          const current = await this.current(
+            tx,
+            id,
+            incomingId,
+            config.mensaje_sin_respuesta,
+          );
           if (
             !current ||
             current.previous !== chat.previous ||
@@ -102,7 +134,7 @@ export class WhatsAppAssistantService {
             },
           });
           if (!enabled) return;
-          const { respuesta, transferir_recepcion } = await this.resolve(
+          const { respuesta, transferir_recepcion, menu } = await this.resolve(
             tx,
             current,
             response,
@@ -131,7 +163,12 @@ export class WhatsAppAssistantService {
               }),
             },
           });
-          return { id: saved.id, phone: current.phone, text: respuesta };
+          return {
+            id: saved.id,
+            phone: current.phone,
+            text: respuesta,
+            menu,
+          };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -166,7 +203,7 @@ export class WhatsAppAssistantService {
     response: AssistantReply,
     allowed: boolean,
     transfer: string,
-  ) {
+  ): Promise<AssistantReply> {
     const selection = response.selection;
     if (!selection) return response;
     const patientId = chat.paciente_id;
@@ -180,23 +217,29 @@ export class WhatsAppAssistantService {
           telefono: { in: [chat.phone, '+' + chat.phone] },
         },
         select: { id: true },
-      })) ||
-      !(await tx.servicio.findUnique({
-        where: {
-          id: selection.servicio_id,
-          activo: true,
-          permite_reserva_ia: true,
-        },
-        select: { id: true },
       }))
     )
       return { respuesta: transfer, transferir_recepcion: true };
-    if (!(await this.slots.reserve(tx, selection, patientId)))
-      return {
-        respuesta:
-          'Ese horario ya no está disponible. ¿Para qué día querés volver a consultar?',
-        transferir_recepcion: false,
-      };
+    const service = await tx.servicio.findUnique({
+      where: {
+        id: selection.servicio_id,
+        activo: true,
+        permite_reserva_ia: true,
+      },
+      select: { nombre: true, duracion_minutos: true },
+    });
+    if (!service) return { respuesta: transfer, transferir_recepcion: true };
+    if (!(await this.slots.reserve(tx, selection, patientId))) {
+      const available = await this.slots.search(
+        selection.servicio_id,
+        selection.date,
+        patientId,
+        tx,
+      );
+      return suggestions(service, selection.date, available, {
+        preferred: selection.time,
+      });
+    }
     return response;
   }
 }
