@@ -13,6 +13,7 @@ import { PatientsModule } from './modules/patients/patients.module';
 import { ScheduleExceptionsModule } from './modules/schedule-exceptions/schedule-exceptions.module';
 import { ServicesModule } from './modules/services/services.module';
 import { UsersModule } from './modules/users/users.module';
+import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module';
     PatientsModule,
     AppointmentsModule,
     ConversationsModule,
+    WhatsAppModule,
   ],
 })
 export class AppModule {}
