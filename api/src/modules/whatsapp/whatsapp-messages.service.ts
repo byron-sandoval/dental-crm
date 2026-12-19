@@ -15,6 +15,12 @@ export class WhatsAppMessagesService {
   ) {}
 
   async send(id: string, userId: string, text: string) {
+    const credentials = this.credentials();
+    const pending = await this.chats.prepareReply(id, userId, text);
+    return this.deliver(pending, text, credentials);
+  }
+
+  private credentials() {
     const token = this.config.get('WHATSAPP_ACCESS_TOKEN', { infer: true });
     const version = this.config.get('WHATSAPP_API_VERSION', { infer: true });
     const phoneId = this.config.get('WHATSAPP_PHONE_NUMBER_ID', {
@@ -31,7 +37,14 @@ export class WhatsAppMessagesService {
         'Falta configurar el envío de WhatsApp.',
       );
 
-    const pending = await this.chats.prepareReply(id, userId, text);
+    return { token, version, phoneId };
+  }
+
+  async deliver(
+    pending: { id: string; phone: string },
+    text: string,
+    { token, version, phoneId } = this.credentials(),
+  ) {
     // La llamada externa queda fuera de la transacción. No reenviar ante un resultado incierto.
     const unconfirmed = new ServiceUnavailableException(
       'Envío sin confirmar. Revisá el historial antes de reintentar.',

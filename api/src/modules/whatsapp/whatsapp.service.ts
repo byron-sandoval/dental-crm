@@ -9,6 +9,7 @@ import { isUUID } from 'class-validator';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Environment } from '../../config/environment';
 import { ConversationsService } from '../conversations/conversations.service';
+import { WhatsAppAssistantService } from './whatsapp-assistant.service';
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -32,6 +33,7 @@ export class WhatsAppService {
   constructor(
     private readonly config: ConfigService<Environment, true>,
     private readonly chats: ConversationsService,
+    private readonly assistant: WhatsAppAssistantService,
   ) {}
 
   verify(mode: string, token: string, challenge: string) {
@@ -123,13 +125,15 @@ export class WhatsAppService {
             object(profile) && typeof profile.name === 'string'
               ? profile.name.trim()
               : undefined;
-          await this.chats.receiveText({
+          const incoming = await this.chats.receiveText({
             id,
             phone: from,
             text: text.body,
             name,
             sentAt: new Date(Number(timestamp) * 1000),
           });
+          if (incoming)
+            await this.assistant.reply(incoming.chatId, incoming.incomingId);
         }
       }
     }

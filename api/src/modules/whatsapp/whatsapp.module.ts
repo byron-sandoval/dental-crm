@@ -5,10 +5,24 @@ import { WhatsAppController } from './whatsapp.controller';
 import { WhatsAppService } from './whatsapp.service';
 import { WhatsAppMessagesController } from './whatsapp-messages.controller';
 import { WhatsAppMessagesService } from './whatsapp-messages.service';
+import { AiModule } from '../ai/ai.module';
+import { AppointmentsModule } from '../appointments/appointments.module';
+import { PrismaModule } from '../../database/prisma.module';
+import { WhatsAppAssistantService } from './whatsapp-assistant.service';
 
 @Module({
-  imports: [ConfigModule, ConversationsModule],
+  imports: [
+    ConfigModule,
+    ConversationsModule,
+    AiModule,
+    AppointmentsModule,
+    PrismaModule,
+  ],
   controllers: [WhatsAppController, WhatsAppMessagesController],
-  providers: [WhatsAppService, WhatsAppMessagesService],
+  providers: [
+    WhatsAppService,
+    WhatsAppMessagesService,
+    WhatsAppAssistantService,
+  ],
 })
 export class WhatsAppModule {}
