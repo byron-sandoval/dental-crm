@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { resolve } from 'node:path';
 import { validateEnvironment } from './config/environment';
+import { AiModule } from './modules/ai/ai.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClinicHoursModule } from './modules/clinic-hours/clinic-hours.module';
@@ -34,6 +35,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     AppointmentsModule,
     ConversationsModule,
     WhatsAppModule,
+    AiModule,
   ],
 })
 export class AppModule {}

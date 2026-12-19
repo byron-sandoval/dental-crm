@@ -8,5 +8,6 @@ import { ServicesService } from './services.service';
   imports: [PrismaModule],
   controllers: [ServicesController],
   providers: [ServicesRepository, ServicesService],
+  exports: [ServicesService],
 })
 export class ServicesModule {}
