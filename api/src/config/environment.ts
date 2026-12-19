@@ -64,6 +64,10 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
   }
 
   return {
+    WHATSAPP_PHONE_NUMBER_ID: env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
+    WHATSAPP_BUSINESS_ACCOUNT_ID: env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim(),
+    WHATSAPP_APP_SECRET: env.WHATSAPP_APP_SECRET?.trim(),
+    WHATSAPP_VERIFY_TOKEN: env.WHATSAPP_VERIFY_TOKEN?.trim(),
     NODE_ENV: mode,
     PORT: port('PORT', env.PORT ?? '3001'),
     FRONTEND_URL: frontend.origin,
