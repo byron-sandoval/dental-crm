@@ -16,13 +16,23 @@ import { EstadoChat, ModoChat } from '../../../generated/prisma/enums';
 
 const phone = /^\+?\d{7,15}$/;
 export class PageDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @ApiPropertyOptional({
+    type: 'integer',
+    default: 1,
+    minimum: 1,
+    maximum: 1000000,
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(1000000)
   page = 1;
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    type: 'integer',
+    default: 20,
+    minimum: 1,
+    maximum: 100,
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)

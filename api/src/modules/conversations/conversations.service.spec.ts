@@ -63,7 +63,22 @@ describe('Conversaciones', () => {
     try {
       configureHttp(nest);
       const paths = configureSwagger(nest, 'development')!.paths;
-      expect(paths['/api/v1/conversations/{id}/messages']?.get).toBeDefined();
+      for (const path of [
+        '/api/v1/conversations',
+        '/api/v1/conversations/{id}/messages',
+      ]) {
+        expect(paths[path]?.get?.parameters).toEqual(
+          expect.arrayContaining(
+            ['page', 'limit'].map((name) =>
+              expect.objectContaining({
+                name,
+                in: 'query',
+                schema: expect.objectContaining({ type: 'integer' }),
+              }),
+            ),
+          ),
+        );
+      }
       expect(paths['/api/v1/conversations/{id}/take']?.patch).toBeDefined();
     } finally {
       await nest.close();
