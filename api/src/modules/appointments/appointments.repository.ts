@@ -8,7 +8,7 @@ import {
 import type { ListAppointmentsDto } from './dto/appointments.dto';
 
 type Tx = Prisma.TransactionClient;
-const active: EstadoCita[] = [
+export const active: EstadoCita[] = [
   'PENDIENTE',
   'CONFIRMADA',
   'EN_ESPERA',

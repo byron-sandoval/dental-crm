@@ -12,7 +12,7 @@ type Window = { hora_inicio: Date; hora_fin: Date };
 const dayMs = 86400000;
 
 // Compara horas de PostgreSQL TIME con el reloj local de la clínica.
-function covers(windows: Window[], start: number, end: number) {
+export function covers(windows: Window[], start: number, end: number) {
   let covered = start;
   for (const window of windows) {
     if (window.hora_inicio.getTime() % dayMs > covered) break;
@@ -22,7 +22,7 @@ function covers(windows: Window[], start: number, end: number) {
   return false;
 }
 
-function localClock(timeZone: string) {
+export function localClock(timeZone: string) {
   const format = new Intl.DateTimeFormat('sv-SE', {
     timeZone,
     year: 'numeric',
