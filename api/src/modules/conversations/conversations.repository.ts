@@ -1,7 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { Prisma } from '../../generated/prisma/client';
+import { Prisma, type EstadoMensaje } from '../../generated/prisma/client';
 import type { ListConversationsDto, PageDto } from './dto/conversations.dto';
+
+const messageFields = {
+  id: true,
+  conversacion_id: true,
+  usuario_id: true,
+  remitente: true,
+  tipo: true,
+  contenido: true,
+  estado: true,
+  fecha_mensaje: true,
+} satisfies Prisma.MensajeSelect;
 
 function phones(phone: string) {
   const digits = phone.replace(/^\+/, '');
@@ -52,16 +63,7 @@ export class ConversationsRepository {
     const [data, total] = await this.db.$transaction([
       this.db.mensaje.findMany({
         where,
-        select: {
-          id: true,
-          conversacion_id: true,
-          usuario_id: true,
-          remitente: true,
-          tipo: true,
-          contenido: true,
-          estado: true,
-          fecha_mensaje: true,
-        },
+        select: messageFields,
         orderBy: [{ fecha_mensaje: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -94,6 +96,33 @@ export class ConversationsRepository {
     data: Prisma.MensajeUncheckedCreateInput,
   ) {
     return tx.mensaje.create({ data, select: { id: true } });
+  }
+
+  async setOutgoingStatus(
+    localId: string | undefined,
+    metaId: string | undefined,
+    previous: EstadoMensaje[],
+    estado: EstadoMensaje,
+  ) {
+    if (!localId && !metaId) return;
+    await this.db.mensaje.updateMany({
+      where: {
+        remitente: 'USUARIO',
+        estado: { in: previous },
+        OR: [
+          ...(metaId ? [{ whatsapp_message_id: metaId }] : []),
+          ...(localId ? [{ id: localId, whatsapp_message_id: null }] : []),
+        ],
+      },
+      data: { estado, whatsapp_message_id: metaId },
+    });
+  }
+
+  message(id: string) {
+    return this.db.mensaje.findUniqueOrThrow({
+      where: { id },
+      select: messageFields,
+    });
   }
   patient(tx: Prisma.TransactionClient, id: string, phone: string) {
     return tx.paciente.findUnique({

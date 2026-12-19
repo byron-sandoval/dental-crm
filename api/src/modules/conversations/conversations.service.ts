@@ -1,9 +1,14 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type Conversacion } from '../../generated/prisma/client';
+import {
+  Prisma,
+  type Conversacion,
+  type EstadoMensaje,
+} from '../../generated/prisma/client';
 import { ConversationsRepository } from './conversations.repository';
 import type {
   CreateConversationDto,
@@ -22,6 +27,52 @@ export interface IncomingText {
 @Injectable()
 export class ConversationsService {
   constructor(private readonly repo: ConversationsRepository) {}
+
+  prepareReply(id: string, userId: string, contenido: string) {
+    return this.write(async (tx) => {
+      const chat = await this.get(id, tx);
+      if (chat.estado !== 'ABIERTA' || chat.modo !== 'HUMANO')
+        throw new ConflictException('Tomá la conversación antes de responder.');
+      if (chat.usuario_asignado_id !== userId)
+        throw new ForbiddenException(
+          'La conversación no está asignada a tu usuario.',
+        );
+      const now = new Date();
+      const last = chat.ultimo_mensaje_cliente_en;
+      if (!last || now.getTime() - last.getTime() >= 24 * 60 * 60 * 1000)
+        throw new ConflictException(
+          'Se requiere un mensaje del contacto en las últimas 24 horas.',
+        );
+      const message = await this.repo.saveMessage(tx, {
+        conversacion_id: id,
+        usuario_id: userId,
+        remitente: 'USUARIO',
+        tipo: 'TEXTO',
+        contenido,
+        estado: 'PENDIENTE',
+        fecha_mensaje: now,
+      });
+      await this.repo.update(tx, id, { ultimo_mensaje_en: now });
+      return { id: message.id, phone: chat.telefono.replace(/^\+/, '') };
+    });
+  }
+
+  updateReply(
+    status: 'ENVIADO' | 'ENTREGADO' | 'LEIDO' | 'FALLIDO',
+    localId?: string,
+    metaId?: string,
+  ) {
+    // Los webhooks pueden llegar antes de la respuesta HTTP o fuera de orden.
+    const allowed: EstadoMensaje[] = ['PENDIENTE'];
+    if (status !== 'ENVIADO') allowed.push('ENVIADO');
+    if (status === 'LEIDO') allowed.push('ENTREGADO');
+    return this.repo.setOutgoingStatus(localId, metaId, allowed, status);
+  }
+
+  async acceptReply(id: string, metaId: string) {
+    await this.updateReply('ENVIADO', id, metaId);
+    return this.repo.message(id);
+  }
 
   async receiveText({ id, phone, name, text, sentAt }: IncomingText) {
     for (let attempt = 0; ; attempt++) {
@@ -80,9 +131,7 @@ export class ConversationsService {
     await this.get(id);
     return this.repo.messages(id, query);
   }
-  private async write(
-    work: (tx: Prisma.TransactionClient) => Promise<Conversacion>,
-  ) {
+  private async write<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
     try {
       return await this.repo.transaction(work);
     } catch (error) {
