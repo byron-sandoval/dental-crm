@@ -64,6 +64,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
   }
 
   return {
+    GOOGLE_GENERATIVE_AI_API_KEY: env.GOOGLE_GENERATIVE_AI_API_KEY?.trim(),
+    GEMINI_MODEL: env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     WHATSAPP_PHONE_NUMBER_ID: env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
     WHATSAPP_API_VERSION: env.WHATSAPP_API_VERSION?.trim(),
     WHATSAPP_ACCESS_TOKEN: env.WHATSAPP_ACCESS_TOKEN?.trim(),
