@@ -16,11 +16,14 @@ describe('Horarios para el asistente', () => {
     dias_maximos_reserva: 60,
     anticipacion_minima_minutos: 60,
   };
-  const repo = { clinic: jest.fn(), shifts: jest.fn(), create: jest.fn() };
+  const repo = { clinic: jest.fn(), create: jest.fn() };
   const check = jest.fn();
   const db = {
     odontologoServicio: { findMany: jest.fn() },
     cita: { findMany: jest.fn() },
+    horarioClinica: { findMany: jest.fn() },
+    horarioOdontologo: { findMany: jest.fn() },
+    excepcionHorario: { findMany: jest.fn() },
     bloqueoAgenda: { findMany: jest.fn() },
     historialCita: { create: jest.fn() },
   };
@@ -37,11 +40,11 @@ describe('Horarios para el asistente', () => {
     slots = mod.get(AppointmentSlotsService);
     jest.useFakeTimers({ now: new Date('2027-01-03T14:00:00Z') });
     repo.clinic.mockResolvedValue(clinic);
-    repo.shifts.mockResolvedValue({
-      dentist: [shift],
-      clinic: [shift],
-      exception: null,
-    });
+    db.horarioClinica.findMany.mockResolvedValue([{ ...shift, dia_semana: 1 }]);
+    db.horarioOdontologo.findMany.mockResolvedValue([
+      { ...shift, dia_semana: 1, odontologo_id: 'd' },
+    ]);
+    db.excepcionHorario.findMany.mockResolvedValue([]);
     db.odontologoServicio.findMany.mockResolvedValue([
       { odontologo_id: 'd', servicio: { duracion_minutos: 60 } },
     ]);
@@ -109,9 +112,93 @@ describe('Horarios para el asistente', () => {
     repo.clinic.mockResolvedValueOnce({ ...clinic, minutos_entre_citas: 15 });
     expect((await slots.options('s', '2027-01-04')).size).toBe(0);
   });
+  it.each([
+    [60, 0, ['13:00', '14:00', '15:00', '16:00']],
+    [45, 0, ['13:00', '13:45', '14:30', '15:15', '16:00']],
+    [60, 10, ['13:00', '14:10', '15:20']],
+    [90, 0, ['13:00', '14:30']],
+  ] as const)(
+    'ordena turnos de %i minutos con %i de descanso',
+    async (duration, gap, expected) => {
+      const afternoon = {
+        hora_inicio: new Date('1970-01-01T13:00Z'),
+        hora_fin: new Date('1970-01-01T17:00Z'),
+      };
+      repo.clinic.mockResolvedValueOnce({
+        ...clinic,
+        minutos_entre_citas: gap,
+      });
+      db.horarioClinica.findMany.mockResolvedValueOnce([
+        { ...afternoon, dia_semana: 1 },
+      ]);
+      db.horarioOdontologo.findMany.mockResolvedValueOnce([
+        {
+          ...afternoon,
+          dia_semana: 1,
+          odontologo_id: 'd',
+          hora_inicio: new Date('1970-01-01T12:30Z'),
+        },
+      ]);
+      db.odontologoServicio.findMany.mockResolvedValueOnce([
+        { odontologo_id: 'd', servicio: { duracion_minutos: duration } },
+      ]);
+      expect([...(await slots.options('s', '2027-01-04')).keys()]).toEqual(
+        expected,
+      );
+    },
+  );
   it('omite cierres excepcionales', async () => {
-    repo.shifts.mockResolvedValueOnce({ exception: { cerrado: true } });
+    db.excepcionHorario.findMany.mockResolvedValueOnce([
+      { fecha: new Date('2027-01-04'), cerrado: true },
+    ]);
     expect((await slots.options('s', '2027-01-04')).size).toBe(0);
+  });
+  it('propone únicamente días con cupo después de descartar bloqueos, citas y cierres', async () => {
+    db.bloqueoAgenda.findMany.mockResolvedValueOnce([
+      {
+        odontologo_id: 'd',
+        fecha_inicio: new Date('2027-01-04T13:00Z'),
+        fecha_fin: new Date('2027-01-04T19:00Z'),
+      },
+    ]);
+    db.excepcionHorario.findMany.mockResolvedValueOnce([
+      { fecha: new Date('2027-01-11'), cerrado: true },
+    ]);
+    expect(await slots.search('s', '2027-01-04')).toMatchObject({
+      kind: 'schedule',
+      times: [],
+      dates: ['2027-01-18'],
+    });
+  });
+  it('descarta fechas ocupadas por el paciente con otro odontólogo y respeta el plazo máximo', async () => {
+    repo.clinic.mockResolvedValueOnce({ ...clinic, dias_maximos_reserva: 8 });
+    db.cita.findMany.mockResolvedValueOnce([
+      {
+        odontologo_id: 'otro',
+        paciente_id: 'p',
+        fecha_inicio: new Date('2027-01-04T14:00Z'),
+        fecha_fin: new Date('2027-01-04T18:00Z'),
+      },
+    ]);
+    expect(await slots.search('s', '2027-01-04', 'p')).toMatchObject({
+      dates: ['2027-01-11'],
+      times: [],
+      until: '2027-01-11',
+    });
+  });
+  it('distingue la falta de odontólogo de una fecha sin cupos', async () => {
+    db.odontologoServicio.findMany.mockResolvedValueOnce([]);
+    expect(await slots.search('s', '2027-01-04')).toEqual({
+      kind: 'unassigned',
+    });
+    expect(await slots.search('s', '2027-01-05')).toMatchObject({
+      times: [],
+      dates: ['2027-01-11', '2027-01-18'],
+    });
+    expect(await slots.search('s', '2027-01-04')).toMatchObject({
+      times: ['08:00', '10:00'],
+      dates: [],
+    });
   });
   it('respeta la anticipación y el plazo máximo', async () => {
     expect((await slots.options('s', '2027-01-03')).has('08:00')).toBe(false);
