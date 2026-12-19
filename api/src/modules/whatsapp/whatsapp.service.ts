@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isUUID } from 'class-validator';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Environment } from '../../config/environment';
 import { ConversationsService } from '../conversations/conversations.service';
@@ -15,6 +16,16 @@ function object(value: unknown): value is Record<string, unknown> {
 function records(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(object) : [];
 }
+
+const statusNames = new Map<
+  string,
+  'ENVIADO' | 'ENTREGADO' | 'LEIDO' | 'FALLIDO'
+>([
+  ['sent', 'ENVIADO'],
+  ['delivered', 'ENTREGADO'],
+  ['read', 'LEIDO'],
+  ['failed', 'FALLIDO'],
+] as const);
 
 @Injectable()
 export class WhatsAppService {
@@ -76,6 +87,20 @@ export class WhatsAppService {
           value.metadata.phone_number_id !== phoneId
         )
           continue;
+        for (const eventStatus of records(value.statuses)) {
+          const { id, status, biz_opaque_callback_data: localId } = eventStatus;
+          if (typeof id !== 'string' || !id || typeof status !== 'string')
+            continue;
+          const next = statusNames.get(status);
+          if (next)
+            await this.chats.updateReply(
+              next,
+              typeof localId === 'string' && isUUID(localId)
+                ? localId
+                : undefined,
+              id,
+            );
+        }
         for (const message of records(value.messages)) {
           if (message.type !== 'text') continue;
           const { from, id, text, timestamp } = message;
