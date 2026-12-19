@@ -6,7 +6,7 @@ import { configureHttp } from './config/http';
 import { configureSwagger } from './config/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureHttp(app);
   const config = app.get(ConfigService<Environment, true>);
   configureSwagger(app, config.get('NODE_ENV', { infer: true }));

@@ -9,6 +9,9 @@ import type { Request } from 'express';
 import { AuthService, type AuthenticatedUser } from './auth.service';
 import { Permissions } from './permissions.decorator';
 
+// Exclusivo para rutas que verifican las credenciales de un proveedor externo.
+export const ExternalWebhook = Reflector.createDecorator<boolean>();
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -17,6 +20,9 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (this.reflector.get(ExternalWebhook, context.getHandler()) === true) {
+      return true;
+    }
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: AuthenticatedUser }>();
