@@ -39,7 +39,7 @@ describe('Asistente de IA', () => {
   const list = jest.fn();
   let controller: AiController;
   let ai: AiService;
-  const options = jest.fn();
+  const search = jest.fn();
   let http: jest.SpiedFunction<typeof fetch>;
   beforeAll(async () => {
     const mod = await Test.createTestingModule({ imports: [AiModule] })
@@ -50,7 +50,7 @@ describe('Asistente de IA', () => {
       .overrideProvider(ServicesService)
       .useValue({ list })
       .overrideProvider(AppointmentSlotsService)
-      .useValue({ options })
+      .useValue({ search })
       .compile();
     controller = mod.get(AiController);
     ai = mod.get(AiService);
@@ -167,7 +167,7 @@ describe('Asistente de IA', () => {
       controller.preview({ mensaje: '¿Cuánto cuesta una limpieza?' }),
     ).resolves.toMatchObject({
       respuesta: expect.stringContaining(
-        'Limpieza: dura 45 minutos y el precio parte de 800 NIO.',
+        'Limpieza: dura 45 minutos y el precio parte de C$800.',
       ),
     });
     expect(list).toHaveBeenCalledWith(
@@ -191,6 +191,54 @@ describe('Asistente de IA', () => {
     await expect(
       controller.preview({ mensaje: 'Consulta' }),
     ).resolves.toMatchObject({ respuesta: settings.mensaje_sin_respuesta });
+  });
+  it('ofrece horarios para una cita nueva de ortodoncia sin derivar ni reservar', async () => {
+    list.mockResolvedValueOnce({
+      total: 1,
+      data: [
+        {
+          id: 'ort',
+          nombre: 'Ortodoncia',
+          permite_reserva_ia: true,
+          duracion_minutos: 60,
+        },
+      ],
+    });
+    db.configuracionClinica.findFirst.mockResolvedValueOnce({
+      zona_horaria: 'America/Managua',
+    });
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: ['13:00'],
+      dates: [],
+    });
+    const config = {
+      ...settings,
+      disponible_24h: true,
+      permite_reservar: true,
+    };
+    const chat = { paciente_id: 'p' };
+    const result = await ai.answer(
+      'Quiero reservar una cita de ortodoncia para el lunes.',
+      '',
+      config,
+      chat,
+    );
+    expect(result.transferir_recepcion).toBe(false);
+    expect(result.respuesta).toContain('1:00 p. m. – 2:00 p. m.');
+    expect(result.selection).toBeUndefined();
+    expect(search).toHaveBeenCalledWith('ort', expect.any(String), 'p');
+    expect(
+      (
+        await ai.answer(
+          'Quiero cancelar mi cita de ortodoncia para el lunes',
+          '',
+          config,
+          chat,
+        )
+      ).transferir_recepcion,
+    ).toBe(true);
+    expect(http).not.toHaveBeenCalled();
   });
   it('continúa una consulta y simula la reserva sin escribir ni volver a llamar a Gemini', async () => {
     db.configuracionIA.findFirst.mockResolvedValue({
@@ -221,43 +269,139 @@ describe('Asistente de IA', () => {
       },
     });
     const first = await controller.preview({ mensaje: 'Quiero una limpieza' });
-    expect(first.respuesta).toContain('900 NIO');
-    options.mockResolvedValueOnce(
-      new Map([
-        ['08:00', {}],
-        ['10:00', {}],
-      ]),
-    );
+    expect(first.respuesta).toContain('C$900');
+    search.mockResolvedValue({
+      kind: 'schedule',
+      times: ['08:00', '10:00'],
+      dates: [],
+    });
     const offer = await controller.preview({
       mensaje: 'Sí, para el lunes',
       respuesta_anterior: first.respuesta,
     });
-    expect(offer.respuesta).toContain('08:00, 10:00');
-    expect(offer.respuesta).not.toContain('09:00');
-    const simulated = await controller.preview({
-      mensaje: 'RESERVAR 08:00',
+    expect(offer.respuesta).toContain('1. 8:00 a. m. – 8:45 a. m.');
+    expect(offer.respuesta).toContain('2. 10:00 a. m. – 10:45 a. m.');
+    expect(offer.respuesta).not.toContain('9:00');
+    const summary = await controller.preview({
+      mensaje: 'La segunda opción',
       respuesta_anterior: offer.respuesta,
     });
+    expect(summary.respuesta).toContain('¿Confirmás');
+    const simulated = await controller.preview({
+      mensaje: 'Sí, por favor',
+      respuesta_anterior: summary.respuesta,
+    });
     expect(simulated.respuesta).toContain('Simulación');
-    expect(http).toHaveBeenCalledTimes(1);
     const config = {
       ...settings,
       permite_reservar: true,
       disponible_24h: true,
     };
-    const guest = await ai.answer('RESERVAR 08:00', offer.respuesta, config, {
+    const guest = await ai.answer('Sí', summary.respuesta, config, {
       paciente_id: null,
     });
     expect(guest.transferir_recepcion).toBe(true);
     const patient = { paciente_id: 'p' };
+    for (const choice of [
+      'Reserva 10:00',
+      '2',
+      'Opción 2',
+      'a las diez',
+      'la segunda',
+    ]) {
+      const reply = await ai.answer(choice, offer.respuesta, config, patient);
+      expect(reply.respuesta).toEqual(summary.respuesta);
+      expect(reply.selection).toBeUndefined();
+    }
+    expect(
+      (await ai.answer('Sí, reservar', summary.respuesta, config, patient))
+        .selection,
+    ).toEqual({ servicio_id: 's', date: expect.any(String), time: '10:00' });
+    expect(
+      (await ai.answer('sí', offer.respuesta, config, patient)).selection,
+    ).toBeUndefined();
     expect(
       (await ai.answer('RESERVAR 09:00', offer.respuesta, config, patient))
         .selection,
     ).toBeUndefined();
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: ['08:00'],
+      dates: [],
+    });
+    const rejected = await ai.answer('No', summary.respuesta, config, patient);
+    expect(rejected.selection).toBeUndefined();
+    expect(rejected.respuesta).toContain('8:00 a. m.');
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+  it('sugiere fechas reales, conserva el servicio y consulta de nuevo antes de ofrecer o confirmar una hora', async () => {
+    const config = {
+      ...settings,
+      permite_reservar: true,
+      disponible_24h: true,
+    };
+    const chat = { paciente_id: 'p' };
+    db.configuracionClinica.findFirst.mockResolvedValue({
+      moneda: 'NIO',
+      zona_horaria: 'America/Managua',
+    });
+    list.mockResolvedValue({
+      total: 1,
+      data: [
+        {
+          id: 's',
+          nombre: 'Limpieza dental',
+          duracion_minutos: 50,
+          precio: 950,
+          tipo_precio: 'FIJO',
+          permite_reserva_ia: true,
+        },
+      ],
+    });
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: [],
+      dates: ['2027-01-11', '2027-01-18'],
+    });
+    const dates = await ai.answer(
+      'Horarios de limpieza dental para el lunes',
+      '',
+      config,
+      chat,
+    );
+    expect(dates.respuesta).toContain('lunes 11 de enero');
+    expect(dates.respuesta).not.toMatch(/950|minutos/);
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: ['13:00'],
+      dates: [],
+    });
+    const menu = await ai.answer('Opción 2', dates.respuesta, config, chat);
+    expect(search).toHaveBeenLastCalledWith(
+      's',
+      '2027-01-18',
+      'p',
+      undefined,
+      false,
+    );
+    expect(menu.respuesta).toContain('1. 1:00 p. m. – 1:50 p. m.');
+    search.mockResolvedValueOnce({
+      kind: 'schedule',
+      times: ['14:00'],
+      dates: [],
+    });
+    const changed = await ai.answer('1', menu.respuesta, config, chat);
+    expect(changed.respuesta).toContain('1. 2:00 p. m. – 2:50 p. m.');
+    expect(changed.respuesta).not.toContain('1:00 p. m.');
+    expect(changed.selection).toBeUndefined();
+    search.mockResolvedValueOnce({ kind: 'unassigned' });
+    const closed = await ai.answer('1', changed.respuesta, config, chat);
+    expect(closed.respuesta).toContain('recepción');
     expect(
-      (await ai.answer('RESERVAR 08:00', offer.respuesta, config, patient))
-        .selection,
-    ).toMatchObject({ servicio_id: 's', time: '08:00' });
+      (await ai.answer('sí', closed.respuesta, config, chat))
+        .transferir_recepcion,
+    ).toBe(true);
+    expect(http).not.toHaveBeenCalled();
   });
   it('no envía el texto original de WhatsApp ni el historial a Gemini', async () => {
     respond({ functionCall: { name: 'bienvenida', args: {} } });

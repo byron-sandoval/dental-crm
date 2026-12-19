@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { ServicesService } from '../services/services.service';
+import { localClock } from '../appointments/availability.service';
 import { AiRepository } from './ai.repository';
 import { GeminiService } from './gemini.service';
 import {
@@ -14,12 +15,26 @@ import {
 } from '../appointments/appointment-slots.service';
 import {
   normalize,
+  bookingIndex,
   describe,
   publicTerms,
   requestDate,
-  offeredSlots,
-  priorOffer,
+  missingOffer,
+  reservationTime,
 } from './dialogue';
+import {
+  chooseTime,
+  confirmation,
+  dayLabel,
+  previousDates,
+  pickDate,
+  suggestions,
+  datePrompt,
+  receptionQuestion,
+  previousBooking,
+  range,
+  type BookingMenu,
+} from './booking-dialogue';
 import type {
   AiConfigDto,
   KnowledgeDto,
@@ -28,7 +43,10 @@ import type {
   PreviewResponseDto,
 } from './dto/ai.dto';
 
-export type AssistantReply = PreviewResponseDto & { selection?: Selection };
+export type AssistantReply = PreviewResponseDto & {
+  selection?: Selection;
+  menu?: BookingMenu;
+};
 @Injectable()
 export class AiService {
   constructor(
@@ -104,7 +122,8 @@ export class AiService {
     const unknown = () => say(settings.mensaje_sin_respuesta);
     const text = normalize(message);
     if (
-      previous === settings.mensaje_sin_respuesta &&
+      (previous === settings.mensaje_sin_respuesta ||
+        previous.endsWith(receptionQuestion)) &&
       /^(si|si por favor|dale|claro)$/.test(text)
     )
       return transfer();
@@ -124,48 +143,142 @@ export class AiService {
     const active = knowledge.filter((row) => row.activo);
     const questions = active.map((row) => row.pregunta);
     const names = catalog.data.map((item) => item.nombre);
+    const year = clinic?.zona_horaria
+      ? localClock(clinic.zona_horaria)(new Date()).date.getUTCFullYear()
+      : undefined;
+    const patient = chat?.paciente_id ?? undefined;
     const context = catalog.data.find(
       (item) =>
         (previous.includes(describe(item, clinic?.moneda)) &&
           previous.includes('¿Para qué día')) ||
-        priorOffer(previous, item.nombre),
+        previous === datePrompt(item.nombre) ||
+        previousDates(previous, item.nombre, year) ||
+        previousBooking(previous, item.nombre, item.duracion_minutos, year),
     );
-    const confirmation = message
-      .trim()
-      .match(/^reservar\s+([01]\d|2[0-3]):([0-5]\d)$/i);
-    if (confirmation) {
-      const offer = context && priorOffer(previous, context.nombre);
-      const time = confirmation[1] + ':' + confirmation[2];
-      if (!context || !offer || !offer.times.includes(time))
-        return say(
-          'Primero elegí un servicio y consultá los horarios disponibles para ese día.',
+    const booking =
+      context &&
+      previousBooking(previous, context.nombre, context.duracion_minutos, year);
+    const yes =
+      /^(si|confirmo|si confirmo|si por favor|de acuerdo|dale|claro|confirmar|si reservar)$/.test(
+        text,
+      );
+    const no =
+      /^(no|no gracias|otro horario|otra hora|volver|cambiar hora)$/.test(text);
+    const more = booking?.more && /^(mas|mas horarios|siguientes)$/.test(text);
+    const anotherDay =
+      /^(?:tenes |tienen |hay |quiero |para )?(?:otro dia|otra fecha)$/.test(
+        text,
+      );
+    let date = clinic?.zona_horaria && requestDate(text, clinic.zona_horaria);
+    const dates = context && previousDates(previous, context.nombre, year);
+    if (context && dates) {
+      const selected = pickDate(text, dates, year);
+      if (selected || anotherDay) {
+        if (!settings.permite_reservar || !context.permite_reserva_ia)
+          return transfer();
+        const target = selected ?? dates[dates.length - 1];
+        return suggestions(
+          context,
+          target,
+          await this.slots.search(
+            context.id,
+            target,
+            patient,
+            undefined,
+            !selected,
+          ),
+          { year, otherDay: !selected },
         );
+      }
+      if (
+        /^(opcion )?\d+$/.test(text) ||
+        dates.filter((d) =>
+          normalize(dayLabel(d)).startsWith(text.replace(/^el /, '') + ' '),
+        ).length > 1
+      )
+        return say(previous);
+    }
+    if (booking && context) {
       if (!settings.permite_reservar || !context.permite_reserva_ia)
         return transfer();
-      if (!chat)
-        return say(
-          'Simulación de reserva para ' +
-            offer.date +
-            ' a las ' +
-            time +
-            '. No se creó ninguna cita.',
+      if (booking.confirm && yes) {
+        const time = booking.times[0];
+        if (!chat)
+          return say(
+            'Simulación de reserva para el ' +
+              dayLabel(booking.date) +
+              ' de ' +
+              range(time, context.duracion_minutos) +
+              '. No se creó ninguna cita.',
+          );
+        if (!chat.paciente_id) return transfer();
+        return {
+          ...say(
+            '¡Listo! Registramos tu solicitud de ' +
+              context.nombre +
+              ' para el ' +
+              dayLabel(booking.date) +
+              ', ' +
+              range(time, context.duracion_minutos) +
+              '. Queda pendiente de confirmación por la clínica.',
+          ),
+          selection: { servicio_id: context.id, date: booking.date, time },
+        };
+      }
+      if (anotherDay || (!booking.confirm && no)) {
+        const available = await this.slots.search(
+          context.id,
+          booking.date,
+          patient,
+          undefined,
+          true,
         );
-      if (!chat.paciente_id) return transfer();
-      return {
-        ...say(
-          'Tu cita de ' +
-            context.nombre +
-            ' para el ' +
-            offer.date +
-            ' a las ' +
-            time +
-            ' quedó pendiente de confirmación.',
-        ),
-        selection: { servicio_id: context.id, date: offer.date, time },
-      };
-    }
-
-    const date = clinic?.zona_horaria && requestDate(text, clinic.zona_horaria);
+        return suggestions(context, booking.date, available, {
+          year,
+          otherDay: true,
+        });
+      }
+      if (more || (no && booking.confirm)) date = booking.date;
+      else if (!date) {
+        const chosen = chooseTime(message, booking.times);
+        if (
+          chosen ||
+          yes ||
+          reservationTime(message) ||
+          /^(?:a las? |la de |las? |opcion |numero )?(?:\d|primera|segunda|tercera|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b/.test(
+            text,
+          ) ||
+          (booking.confirm && /^(ok|bueno|listo|perfecto)$/.test(text))
+        ) {
+          const available = await this.slots.search(
+            context.id,
+            booking.date,
+            patient,
+          );
+          const time =
+            chosen ?? (booking.confirm ? booking.times[0] : undefined);
+          if (
+            time &&
+            available.kind === 'schedule' &&
+            available.times.includes(time)
+          )
+            return confirmation(
+              context.nombre,
+              booking.date,
+              time,
+              context.duracion_minutos,
+            );
+          return suggestions(context, booking.date, available, {
+            year,
+            preferred: time ?? reservationTime(message),
+          });
+        }
+      }
+    } else if (
+      reservationTime(message) ||
+      /^(confirmo|si confirmo|si reservar|confirmar)$/.test(text)
+    )
+      return say(missingOffer);
     const followup =
       context &&
       (date || /^(si|si por favor|dale|claro|por favor)$/.test(text));
@@ -173,7 +286,11 @@ export class AiService {
       ? publicTerms(message, [...questions, ...names])
       : message;
     if (!terms && !followup) return unknown();
-    const action =
+    const requestedIndex =
+      context && (more || (booking?.confirm && no))
+        ? catalog.data.indexOf(context)
+        : bookingIndex(text, names);
+    const continuedIndex =
       followup &&
       text
         .split(' ')
@@ -182,8 +299,13 @@ export class AiService {
             word,
           ),
         )
+        ? catalog.data.indexOf(context)
+        : undefined;
+    const index = requestedIndex ?? continuedIndex;
+    const action =
+      index !== undefined
         ? {
-            indice: catalog.data.indexOf(context),
+            indice: index,
             apertura: '¡Claro!',
             disponibilidad: true,
           }
@@ -217,25 +339,14 @@ export class AiService {
     const bookable = settings.permite_reservar && item.permite_reserva_ia;
     if ((date || action.disponibilidad) && !bookable) return transfer();
     if (date && bookable) {
-      const times = Array.from(
-        (
-          await this.slots.options(
-            item.id,
-            date,
-            chat?.paciente_id ?? undefined,
-          )
-        ).keys(),
-      ).sort();
-      if (!times.length)
-        return say(
-          'No encontré horarios disponibles el ' +
-            date +
-            '. ' +
-            describe(item, clinic?.moneda) +
-            ' ¿Para qué día querés que vuelva a consultar?',
-        );
-      return say(offeredSlots(item.nombre, date, times));
+      const available = await this.slots.search(item.id, date, patient);
+      return suggestions(item, date, available, {
+        year,
+        after: more && booking ? booking.times.at(-1) : undefined,
+      });
     }
+    if (context === item && action.disponibilidad)
+      return say(datePrompt(item.nombre));
     return say(
       action.apertura +
         ' ' +

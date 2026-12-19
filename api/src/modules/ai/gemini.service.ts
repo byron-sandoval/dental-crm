@@ -44,7 +44,7 @@ export class GeminiService {
           }),
           consultarServicios: tool({
             description:
-              'Servicios, precios, duración o disponibilidad. Elegí el índice solo ante una coincidencia clara. Omitilo para listar todos. Si el servicio no existe usá sinRespuesta. Catálogo: ' +
+              'Servicios, precios, duración, horarios y solicitudes de citas nuevas. Para reservar elegí disponibilidad=true. Elegí el índice solo ante una coincidencia clara. Omitilo para listar todos. Si el servicio no existe usá sinRespuesta. Catálogo: ' +
               JSON.stringify(services.map((name, i) => [i, name])),
             inputSchema: jsonSchema<{
               indice?: number;
@@ -68,7 +68,7 @@ export class GeminiService {
           }),
           recepcion: tool({
             description:
-              'Derivar a una persona para citas, consultas clínicas o solicitudes explícitas.',
+              'Derivar a recepción por consultas médicas, cancelaciones, reprogramaciones o solicitud explícita de atención humana. Para una cita nueva usá consultarServicios.',
             inputSchema: empty,
           }),
           sinRespuesta: tool({

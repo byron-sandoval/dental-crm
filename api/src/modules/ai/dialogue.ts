@@ -28,6 +28,28 @@ export function publicTerms(text: string, publicData: string[]) {
     .join(' ');
 }
 
+// Solo resolvemos localmente solicitudes inequívocas con un único servicio.
+export function bookingIndex(text: string, names: string[]) {
+  if (!/\b(cita|turno|reservar|agendar|horarios?|disponibilidad)\b/.test(text))
+    return;
+  const query = ' ' + text + ' ';
+  const matches = names
+    .map((name, index) => ({ index, term: ' ' + normalize(name) + ' ' }))
+    .filter(({ term }) => term.trim() && query.includes(term));
+  if (matches.length !== 1) return;
+  const rest = query.replace(matches[0].term, ' ').trim();
+  if (
+    rest
+      .split(' ')
+      .every((word) =>
+        /^(hola|buenos|buenas|dias|tardes|noches|quiero|quisiera|necesito|puedo|me|gustaria|reservar|agendar|sacar|una|un|cita|turno|de|para|el|la|que|horarios?|tenes|tienen|hay|disponibilidad|disponibles?|dia|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana|pasado|por|favor|gracias|\d{4}-\d{2}-\d{2})$/.test(
+          word,
+        ),
+      )
+  )
+    return matches[0].index;
+}
+
 export function requestDate(text: string, zone: string) {
   const now = localClock(zone)(new Date()).date;
   const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
@@ -59,9 +81,9 @@ export function describe(item: ServiceResponseDto, currency?: string) {
         ? (item.tipo_precio === 'DESDE'
             ? 'el precio parte de '
             : 'el precio es de ') +
-          item.precio +
-          ' ' +
-          currency
+          (currency === 'NIO'
+            ? 'C$' + item.precio
+            : item.precio + ' ' + currency)
         : 'podés consultar el precio en recepción';
   }
   return (
@@ -74,21 +96,8 @@ export function describe(item: ServiceResponseDto, currency?: string) {
   );
 }
 
-export function offeredSlots(name: string, date: string, times: string[]) {
-  return (
-    'Para ' +
-    name +
-    ' el ' +
-    date +
-    ' tengo estos horarios disponibles (hora de la clínica): ' +
-    times.join(', ') +
-    '.\nPara solicitar la cita, escribí RESERVAR seguido de la hora en formato HH:MM.'
-  );
-}
-
-export function priorOffer(previous: string, name: string) {
-  const date = previous.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
-  const times = previous.match(/\b\d{2}:\d{2}\b/g);
-  if (date && times && previous === offeredSlots(name, date, times))
-    return { date, times };
+export const missingOffer =
+  'Primero elegí un servicio y consultá los horarios disponibles para ese día.';
+export function reservationTime(text: string) {
+  return text.trim().match(/^reservar?\s+((?:[01]\d|2[0-3]):[0-5]\d)$/i)?.[1];
 }
