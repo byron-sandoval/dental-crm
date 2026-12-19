@@ -11,9 +11,63 @@ import type {
   PageDto,
 } from './dto/conversations.dto';
 
+export interface IncomingText {
+  id: string;
+  phone: string;
+  name?: string;
+  text: string;
+  sentAt: Date;
+}
+
 @Injectable()
 export class ConversationsService {
   constructor(private readonly repo: ConversationsRepository) {}
+
+  async receiveText({ id, phone, name, text, sentAt }: IncomingText) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.repo.transaction(async (tx) => {
+          if (await this.repo.received(id, tx)) return;
+          const active = await this.repo.active(tx, phone);
+          const chat =
+            active ??
+            (await this.repo.create(tx, {
+              telefono: phone,
+              nombre_contacto: name,
+              ultimo_mensaje_en: sentAt,
+              ultimo_mensaje_cliente_en: sentAt,
+            }));
+          await this.repo.saveMessage(tx, {
+            conversacion_id: chat.id,
+            whatsapp_message_id: id,
+            remitente: 'CONTACTO',
+            tipo: 'TEXTO',
+            contenido: text,
+            estado: 'RECIBIDO',
+            fecha_mensaje: sentAt,
+          });
+          // Una entrega tardía no debe retroceder el reloj ni alterar la atención humana.
+          if (
+            active &&
+            (!active.ultimo_mensaje_cliente_en ||
+              active.ultimo_mensaje_cliente_en < sentAt)
+          ) {
+            await this.repo.update(tx, chat.id, {
+              ultimo_mensaje_cliente_en: sentAt,
+              ...(!active.ultimo_mensaje_en || active.ultimo_mensaje_en < sentAt
+                ? { ultimo_mensaje_en: sentAt }
+                : {}),
+            });
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError))
+          throw error;
+        if (error.code === 'P2002' && (await this.repo.received(id))) return;
+        if (error.code !== 'P2034' || attempt >= 2) throw error;
+      }
+    }
+  }
   list(query: ListConversationsDto) {
     return this.repo.list(query);
   }

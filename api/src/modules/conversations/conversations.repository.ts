@@ -73,8 +73,27 @@ export class ConversationsRepository {
   active(tx: Prisma.TransactionClient, phone: string) {
     return tx.conversacion.findFirst({
       where: { telefono: phones(phone), estado: { not: 'CERRADA' } },
+      orderBy: { creado_en: 'desc' },
+      select: {
+        id: true,
+        ultimo_mensaje_en: true,
+        ultimo_mensaje_cliente_en: true,
+      },
+    });
+  }
+
+  received(id: string, tx: Prisma.TransactionClient = this.db) {
+    return tx.mensaje.findUnique({
+      where: { whatsapp_message_id: id },
       select: { id: true },
     });
+  }
+
+  saveMessage(
+    tx: Prisma.TransactionClient,
+    data: Prisma.MensajeUncheckedCreateInput,
+  ) {
+    return tx.mensaje.create({ data, select: { id: true } });
   }
   patient(tx: Prisma.TransactionClient, id: string, phone: string) {
     return tx.paciente.findUnique({
