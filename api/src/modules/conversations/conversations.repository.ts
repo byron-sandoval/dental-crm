@@ -78,6 +78,8 @@ export class ConversationsRepository {
       orderBy: { creado_en: 'desc' },
       select: {
         id: true,
+        estado: true,
+        modo: true,
         ultimo_mensaje_en: true,
         ultimo_mensaje_cliente_en: true,
       },
@@ -107,7 +109,7 @@ export class ConversationsRepository {
     if (!localId && !metaId) return;
     await this.db.mensaje.updateMany({
       where: {
-        remitente: 'USUARIO',
+        remitente: { in: ['USUARIO', 'IA'] },
         estado: { in: previous },
         OR: [
           ...(metaId ? [{ whatsapp_message_id: metaId }] : []),

@@ -88,7 +88,7 @@ export class ConversationsService {
               ultimo_mensaje_en: sentAt,
               ultimo_mensaje_cliente_en: sentAt,
             }));
-          await this.repo.saveMessage(tx, {
+          const incoming = await this.repo.saveMessage(tx, {
             conversacion_id: chat.id,
             whatsapp_message_id: id,
             remitente: 'CONTACTO',
@@ -109,6 +109,14 @@ export class ConversationsService {
                 ? { ultimo_mensaje_en: sentAt }
                 : {}),
             });
+          }
+          if (
+            chat.estado === 'ABIERTA' &&
+            chat.modo === 'IA' &&
+            (!active?.ultimo_mensaje_cliente_en ||
+              active.ultimo_mensaje_cliente_en <= sentAt)
+          ) {
+            return { chatId: chat.id, incomingId: incoming.id };
           }
         });
       } catch (error) {
