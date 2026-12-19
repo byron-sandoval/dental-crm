@@ -1,6 +1,6 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsString, Length } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 import { applyDecorators } from '@nestjs/common';
 
 function TextField(maxLength: number) {
@@ -54,6 +54,15 @@ export class KnowledgeResponseDto extends KnowledgeDto {
 }
 export class PreviewDto {
   @TextField(500) mensaje!: string;
+  @ApiPropertyOptional({
+    description:
+      'Respuesta anterior de la simulación para continuar una consulta de servicio o disponibilidad.',
+    maxLength: 4096,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 4096)
+  respuesta_anterior?: string;
 }
 export class PreviewResponseDto {
   @ApiProperty() respuesta!: string;

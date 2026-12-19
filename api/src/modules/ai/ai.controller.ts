@@ -133,6 +133,6 @@ export class AiController {
     description: 'Gemini sin configurar o no disponible.',
   })
   preview(@Body() data: PreviewDto) {
-    return this.ai.preview(data.mensaje);
+    return this.ai.preview(data.mensaje, data.respuesta_anterior ?? '');
   }
 }

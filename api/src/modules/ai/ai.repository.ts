@@ -47,6 +47,8 @@ export class AiRepository {
     return this.db.conocimiento.update({ where: { id }, data });
   }
   currency() {
-    return this.db.configuracionClinica.findFirst({ select: { moneda: true } });
+    return this.db.configuracionClinica.findFirst({
+      select: { moneda: true, zona_horaria: true },
+    });
   }
 }

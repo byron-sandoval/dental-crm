@@ -6,6 +6,8 @@ import { Permissions } from '../auth/permissions.decorator';
 import { ServicesService } from '../services/services.service';
 import { AiController } from './ai.controller';
 import { AiModule } from './ai.module';
+import { AiService } from './ai.service';
+import { AppointmentSlotsService } from '../appointments/appointment-slots.service';
 import { PreviewDto, UpdateAiConfigDto } from './dto/ai.dto';
 
 describe('Asistente de IA', () => {
@@ -36,6 +38,8 @@ describe('Asistente de IA', () => {
   };
   const list = jest.fn();
   let controller: AiController;
+  let ai: AiService;
+  const options = jest.fn();
   let http: jest.SpiedFunction<typeof fetch>;
   beforeAll(async () => {
     const mod = await Test.createTestingModule({ imports: [AiModule] })
@@ -45,11 +49,15 @@ describe('Asistente de IA', () => {
       .useValue(db)
       .overrideProvider(ServicesService)
       .useValue({ list })
+      .overrideProvider(AppointmentSlotsService)
+      .useValue({ options })
       .compile();
     controller = mod.get(AiController);
+    ai = mod.get(AiService);
   });
   beforeEach(() => {
     jest.clearAllMocks();
+    list.mockResolvedValue({ data: [], total: 0 });
     http = jest
       .spyOn(globalThis, 'fetch')
       .mockRejectedValue(new Error('offline'));
@@ -158,7 +166,9 @@ describe('Asistente de IA', () => {
     await expect(
       controller.preview({ mensaje: '¿Cuánto cuesta una limpieza?' }),
     ).resolves.toMatchObject({
-      respuesta: 'Limpieza · 45 min · desde 800 NIO',
+      respuesta: expect.stringContaining(
+        'Limpieza: dura 45 minutos y el precio parte de 800 NIO.',
+      ),
     });
     expect(list).toHaveBeenCalledWith(
       expect.objectContaining({ activo: true }),
@@ -181,6 +191,85 @@ describe('Asistente de IA', () => {
     await expect(
       controller.preview({ mensaje: 'Consulta' }),
     ).resolves.toMatchObject({ respuesta: settings.mensaje_sin_respuesta });
+  });
+  it('continúa una consulta y simula la reserva sin escribir ni volver a llamar a Gemini', async () => {
+    db.configuracionIA.findFirst.mockResolvedValue({
+      ...settings,
+      permite_reservar: true,
+    });
+    db.configuracionClinica.findFirst.mockResolvedValue({
+      moneda: 'NIO',
+      zona_horaria: 'America/Managua',
+    });
+    list.mockResolvedValue({
+      total: 1,
+      data: [
+        {
+          id: 's',
+          nombre: 'Limpieza',
+          duracion_minutos: 45,
+          precio: 900,
+          tipo_precio: 'FIJO',
+          permite_reserva_ia: true,
+        },
+      ],
+    });
+    respond({
+      functionCall: {
+        name: 'consultarServicios',
+        args: { indice: 0, apertura: 'Con gusto.' },
+      },
+    });
+    const first = await controller.preview({ mensaje: 'Quiero una limpieza' });
+    expect(first.respuesta).toContain('900 NIO');
+    options.mockResolvedValueOnce(
+      new Map([
+        ['08:00', {}],
+        ['10:00', {}],
+      ]),
+    );
+    const offer = await controller.preview({
+      mensaje: 'Sí, para el lunes',
+      respuesta_anterior: first.respuesta,
+    });
+    expect(offer.respuesta).toContain('08:00, 10:00');
+    expect(offer.respuesta).not.toContain('09:00');
+    const simulated = await controller.preview({
+      mensaje: 'RESERVAR 08:00',
+      respuesta_anterior: offer.respuesta,
+    });
+    expect(simulated.respuesta).toContain('Simulación');
+    expect(http).toHaveBeenCalledTimes(1);
+    const config = {
+      ...settings,
+      permite_reservar: true,
+      disponible_24h: true,
+    };
+    const guest = await ai.answer('RESERVAR 08:00', offer.respuesta, config, {
+      paciente_id: null,
+    });
+    expect(guest.transferir_recepcion).toBe(true);
+    const patient = { paciente_id: 'p' };
+    expect(
+      (await ai.answer('RESERVAR 09:00', offer.respuesta, config, patient))
+        .selection,
+    ).toBeUndefined();
+    expect(
+      (await ai.answer('RESERVAR 08:00', offer.respuesta, config, patient))
+        .selection,
+    ).toMatchObject({ servicio_id: 's', time: '08:00' });
+  });
+  it('no envía el texto original de WhatsApp ni el historial a Gemini', async () => {
+    respond({ functionCall: { name: 'bienvenida', args: {} } });
+    await ai.answer(
+      'Hola soy Pepita 88888888',
+      'anterior privado',
+      { ...settings, disponible_24h: true },
+      { paciente_id: 'id-privado' },
+    );
+    const body = http.mock.calls[0][1]?.body;
+    expect(body).toContain('hola');
+    expect(body).not.toMatch(/pepita|88888888|privado/i);
   });
   it('responde 503 sin exponer el error externo', async () => {
     await expect(controller.preview({ mensaje: 'Hola' })).rejects.toMatchObject(
