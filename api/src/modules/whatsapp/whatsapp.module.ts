@@ -19,6 +19,7 @@ import { WhatsAppAssistantService } from './whatsapp-assistant.service';
     PrismaModule,
   ],
   controllers: [WhatsAppController, WhatsAppMessagesController],
+  exports: [WhatsAppMessagesService],
   providers: [
     WhatsAppService,
     WhatsAppMessagesService,

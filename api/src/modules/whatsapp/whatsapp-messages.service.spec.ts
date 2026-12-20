@@ -8,11 +8,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { Permissions } from '../auth/permissions.decorator';
 import { SendMessageDto } from './dto/send-message.dto';
 import { WhatsAppModule } from './whatsapp.module';
+import { WhatsAppMessagesService } from './whatsapp-messages.service';
 import { WhatsAppMessagesController } from './whatsapp-messages.controller';
 import { WhatsAppService } from './whatsapp.service';
 
 describe('Respuestas de WhatsApp', () => {
   const settings = {
+    WHATSAPP_REMINDER_TEMPLATE: 'recordatorio_cita',
+    WHATSAPP_REMINDER_LANGUAGE: 'es',
     WHATSAPP_PHONE_NUMBER_ID: '123',
     WHATSAPP_BUSINESS_ACCOUNT_ID: '456',
     WHATSAPP_ACCESS_TOKEN: 'test',
@@ -68,6 +71,38 @@ describe('Respuestas de WhatsApp', () => {
     mensaje.create.mockResolvedValue({ id: localId });
   });
   afterEach(() => jest.restoreAllMocks());
+  it('reacciona al botón entrante con un pulgar arriba', async () => {
+    const service = (await setup()).get(WhatsAppMessagesService);
+    post.mockResolvedValueOnce(
+      Response.json({ messages: [{ id: 'wamid.2' }] }),
+    );
+    await service.reactToConfirmation('50588887777', 'wamid.1');
+    const body = post.mock.calls[0][1]?.body;
+    if (typeof body !== 'string') throw new Error('Se esperaba JSON');
+    expect(JSON.parse(body)).toEqual({
+      messaging_product: 'whatsapp',
+      to: '50588887777',
+      type: 'reaction',
+      reaction: { message_id: 'wamid.1', emoji: '👍' },
+    });
+  });
+  it('envía la plantilla con fecha, hora y tres botones sin incluir el tratamiento', async () => {
+    const module = await setup();
+    post.mockResolvedValueOnce(
+      Response.json({ messages: [{ id: 'wamid.1' }] }),
+    );
+    await module
+      .get(WhatsAppMessagesService)
+      .sendReminder(localId, '50588887777', '20 de enero', '8:00 a. m.');
+    const body = post.mock.calls[0][1]?.body;
+    expect(body).toContain('"type":"template"');
+    expect(body).toContain('recordatorio_cita');
+    expect(body).toContain('20 de enero');
+    expect(body).toContain('8:00 a. m.');
+    for (const action of ['confirm', 'cancel', 'reschedule'])
+      expect(body).toContain('reminder:' + localId + ':' + action);
+    await module.close();
+  });
   it('protege el POST y conserva el GET de historial en Swagger', async () => {
     const nest = (await setup()).createNestApplication();
     try {

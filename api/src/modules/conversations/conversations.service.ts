@@ -22,6 +22,7 @@ export interface IncomingText {
   name?: string;
   text: string;
   sentAt: Date;
+  reminderReply?: 'attendance' | 'change';
 }
 
 @Injectable()
@@ -74,7 +75,14 @@ export class ConversationsService {
     return this.repo.message(id);
   }
 
-  async receiveText({ id, phone, name, text, sentAt }: IncomingText) {
+  async receiveText({
+    id,
+    phone,
+    name,
+    text,
+    sentAt,
+    reminderReply,
+  }: IncomingText) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.repo.transaction(async (tx) => {
@@ -92,7 +100,7 @@ export class ConversationsService {
             conversacion_id: chat.id,
             whatsapp_message_id: id,
             remitente: 'CONTACTO',
-            tipo: 'TEXTO',
+            tipo: reminderReply ? 'BOTON' : 'TEXTO',
             contenido: text,
             estado: 'RECIBIDO',
             fecha_mensaje: sentAt,
@@ -109,6 +117,17 @@ export class ConversationsService {
                 ? { ultimo_mensaje_en: sentAt }
                 : {}),
             });
+          }
+          if (reminderReply) {
+            if (reminderReply === 'attendance') return 'attendance' as const;
+            if (chat.modo === 'IA' && chat.estado === 'ABIERTA') {
+              await this.repo.update(tx, chat.id, {
+                estado: 'PENDIENTE_HUMANO',
+                modo: 'PAUSADO',
+                solicitud_humano_en: new Date(),
+              });
+            }
+            return;
           }
           if (
             chat.estado === 'ABIERTA' &&

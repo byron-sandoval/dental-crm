@@ -2,15 +2,21 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Environment } from '../../config/environment';
-import { ConversationsService } from '../conversations/conversations.service';
+import {
+  ConversationsService,
+  type IncomingText,
+} from '../conversations/conversations.service';
 import { WhatsAppAssistantService } from './whatsapp-assistant.service';
+import { WhatsAppMessagesService } from './whatsapp-messages.service';
 import { bookingReply } from './booking-menu';
+import { PrismaService } from '../../database/prisma.service';
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,6 +41,8 @@ export class WhatsAppService {
     private readonly config: ConfigService<Environment, true>,
     private readonly chats: ConversationsService,
     private readonly assistant: WhatsAppAssistantService,
+    private readonly messages: WhatsAppMessagesService,
+    private readonly db: PrismaService,
   ) {}
 
   verify(mode: string, token: string, challenge: string) {
@@ -95,6 +103,22 @@ export class WhatsAppService {
           if (typeof id !== 'string' || !id || typeof status !== 'string')
             continue;
           const next = statusNames.get(status);
+          if (typeof localId === 'string' && localId.startsWith('reminder-')) {
+            const reminderId = localId.slice('reminder-'.length);
+            if (next === 'FALLIDO' && isUUID(reminderId)) {
+              await this.db.recordatorio.updateMany({
+                where: {
+                  id: reminderId,
+                  estado: { in: ['PROCESANDO', 'ENVIADO'] },
+                },
+                data: {
+                  estado: 'FALLIDO',
+                  ultimo_error: 'Meta notificó un fallo de entrega.',
+                },
+              });
+            }
+            continue;
+          }
           if (next)
             await this.chats.updateReply(
               next,
@@ -109,9 +133,47 @@ export class WhatsAppService {
             message.type === 'interactive'
               ? bookingReply(message.interactive)
               : undefined;
-          if (message.type !== 'text' && !choice) continue;
+          const button =
+            message.type === 'button' &&
+            object(message.button) &&
+            typeof message.button.payload === 'string'
+              ? /^reminder:([^:]+):(confirm|cancel|reschedule)$/.exec(
+                  message.button.payload,
+                )
+              : null;
+          if (message.type !== 'text' && !choice && !button) continue;
           const { from, id, timestamp } = message;
-          const text = choice ?? message.text;
+          let text = choice ?? message.text;
+          let reminderReply: IncomingText['reminderReply'];
+          if (button) {
+            if (!isUUID(button[1]) || typeof from !== 'string') continue;
+            const reminder = await this.db.recordatorio.findFirst({
+              where: {
+                id: button[1],
+                estado: { in: ['PROCESANDO', 'ENVIADO'] },
+                cita: {
+                  estado: 'CONFIRMADA',
+                  fecha_inicio: { gt: new Date() },
+                  paciente: {
+                    activo: true,
+                    telefono: { in: [from, '+' + from] },
+                  },
+                },
+              },
+              select: {
+                cita: { select: { codigo: true } },
+              },
+            });
+            if (!reminder) continue;
+            const action =
+              button[2] === 'confirm'
+                ? 'Confirmo mi asistencia'
+                : button[2] === 'cancel'
+                  ? 'Solicito cancelar'
+                  : 'Solicito reprogramar';
+            text = { body: action + ' · Cita ' + reminder.cita.codigo };
+            reminderReply = button[2] === 'confirm' ? 'attendance' : 'change';
+          }
           if (
             typeof from !== 'string' ||
             !/^\d{7,15}$/.test(from) ||
@@ -137,8 +199,18 @@ export class WhatsAppService {
             text: text.body,
             name,
             sentAt: new Date(Number(timestamp) * 1000),
+            reminderReply,
           });
-          if (incoming)
+          if (incoming === 'attendance') {
+            try {
+              await this.messages.reactToConfirmation(from, id);
+            } catch {
+              Logger.warn(
+                'No se pudo enviar la reacción de asistencia.',
+                WhatsAppService.name,
+              );
+            }
+          } else if (incoming)
             await this.assistant.reply(
               incoming.chatId,
               incoming.incomingId,

@@ -13,6 +13,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { WhatsAppController } from './whatsapp.controller';
 import { WhatsAppModule } from './whatsapp.module';
+import { WhatsAppMessagesService } from './whatsapp-messages.service';
 import { WhatsAppService } from './whatsapp.service';
 
 describe('WhatsApp webhook', () => {
@@ -22,7 +23,10 @@ describe('WhatsApp webhook', () => {
     update: jest.fn(),
   };
   const mensaje = { findUnique: jest.fn(), create: jest.fn() };
-  const tx = { conversacion, mensaje };
+  const recordatorio = { findFirst: jest.fn(), updateMany: jest.fn() };
+  const deliver = jest.fn();
+  const reactToConfirmation = jest.fn();
+  const tx = { conversacion, mensaje, recordatorio };
   const transaction = jest.fn((work: (db: typeof tx) => Promise<void>) =>
     work(tx),
   );
@@ -76,6 +80,8 @@ describe('WhatsApp webhook', () => {
       .useValue(config)
       .overrideProvider(PrismaService)
       .useValue({ ...tx, $transaction: transaction })
+      .overrideProvider(WhatsAppMessagesService)
+      .useValue({ deliver, reactToConfirmation })
       .compile();
     guard = module.get(AuthGuard);
     service = module.get(WhatsAppService);
@@ -94,6 +100,106 @@ describe('WhatsApp webhook', () => {
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
     },
   );
+  it.each(['cancel', 'reschedule', 'confirm'])(
+    'procesa el botón del recordatorio %s sin modificar la cita',
+    async (action) => {
+      const raw = payload([
+        {
+          ...message,
+          type: 'button',
+          button: {
+            payload: 'reminder:200de67d-99a8-442b-97b9-0c2f38036d45:' + action,
+          },
+        },
+      ]);
+      recordatorio.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ cita: { codigo: 'abc' } });
+      conversacion.create.mockResolvedValueOnce({
+        id: 'chat',
+        modo: 'IA',
+        estado: 'ABIERTA',
+      });
+      await service.receive(raw, sign(raw));
+      expect(mensaje.create).not.toHaveBeenCalled();
+      expect(reactToConfirmation).not.toHaveBeenCalled();
+      await service.receive(raw, sign(raw));
+      expect(reactToConfirmation).toHaveBeenCalledTimes(
+        action === 'confirm' ? 1 : 0,
+      );
+      expect(recordatorio.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            cita: expect.objectContaining({
+              paciente: {
+                activo: true,
+                telefono: { in: [phone, '+' + phone] },
+              },
+            }),
+          }),
+        }),
+      );
+      expect(mensaje.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tipo: 'BOTON',
+            contenido: expect.stringContaining('abc'),
+          }),
+        }),
+      );
+      expect(deliver).not.toHaveBeenCalled();
+      if (action === 'confirm')
+        expect(conversacion.update).not.toHaveBeenCalled();
+      else
+        expect(conversacion.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ estado: 'PENDIENTE_HUMANO' }),
+          }),
+        );
+    },
+  );
+  it('conserva la confirmación sin repetir la reacción ni reactivar el chat si falla Meta', async () => {
+    reactToConfirmation.mockRejectedValueOnce(new Error('offline'));
+    const raw = payload([
+      {
+        ...message,
+        timestamp: String(Math.floor(Date.now() / 1000)),
+        type: 'button',
+        button: {
+          payload: 'reminder:200de67d-99a8-442b-97b9-0c2f38036d45:confirm',
+        },
+      },
+    ]);
+    recordatorio.findFirst.mockResolvedValue({ cita: { codigo: 'abc' } });
+    conversacion.findFirst.mockResolvedValue({
+      id: 'chat',
+      modo: 'PAUSADO',
+      estado: 'PENDIENTE_HUMANO',
+    });
+    mensaje.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'in' });
+    await service.receive(raw, sign(raw));
+    await service.receive(raw, sign(raw));
+    expect(mensaje.create).toHaveBeenCalledTimes(1);
+    expect(reactToConfirmation).toHaveBeenCalledTimes(1);
+    expect(reactToConfirmation).toHaveBeenCalledWith(phone, message.id);
+    expect(mensaje.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          remitente: 'CONTACTO',
+          tipo: 'BOTON',
+          contenido: 'Confirmo mi asistencia · Cita abc',
+        }),
+      }),
+    );
+    expect(deliver).not.toHaveBeenCalled();
+    expect(conversacion.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ modo: 'IA' }),
+      }),
+    );
+  });
   it('verifica el desafío y rechaza credenciales incorrectas', () => {
     expect(service.verify('subscribe', 'check', '0123')).toBe('0123');
     expect(() => service.verify('subscribe', 'other', '123')).toThrow(

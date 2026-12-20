@@ -45,7 +45,70 @@ export class WhatsAppMessagesService {
   async deliver(
     pending: { id: string; phone: string; menu?: BookingMenu },
     text: string,
-    { token, version, phoneId } = this.credentials(),
+    credentials = this.credentials(),
+  ) {
+    const id = await this.post(
+      credentials,
+      pending.phone,
+      pending.id,
+      bookingPayload(pending.id, text, pending.menu),
+    );
+    try {
+      return await this.chats.acceptReply(pending.id, id);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Envío sin confirmar. Revisá el historial antes de reintentar.',
+      );
+    }
+  }
+
+  async sendReminder(id: string, phone: string, date: string, time: string) {
+    const name = this.config.get('WHATSAPP_REMINDER_TEMPLATE', { infer: true });
+    if (!name)
+      throw new ServiceUnavailableException(
+        'Falta la plantilla de recordatorios.',
+      );
+    return this.post(this.credentials(), phone, 'reminder-' + id, {
+      type: 'template',
+      template: {
+        name,
+        language: {
+          code: this.config.get('WHATSAPP_REMINDER_LANGUAGE', { infer: true }),
+        },
+        components: [
+          {
+            type: 'body',
+            parameters: [date, time].map((text) => ({ type: 'text', text })),
+          },
+          ...['confirm', 'reschedule', 'cancel'].map((action, index) => ({
+            type: 'button',
+            sub_type: 'quick_reply',
+            index: String(index),
+            parameters: [
+              { type: 'payload', payload: 'reminder:' + id + ':' + action },
+            ],
+          })),
+        ],
+      },
+    });
+  }
+
+  async reactToConfirmation(phone: string, messageId: string) {
+    await this.post(this.credentials(), phone, undefined, {
+      type: 'reaction',
+      reaction: { message_id: messageId, emoji: '👍' },
+    });
+  }
+
+  private async post(
+    {
+      token,
+      version,
+      phoneId,
+    }: { token: string; version: string; phoneId: string },
+    phone: string,
+    callback: string | undefined,
+    payload: object,
   ) {
     // La llamada externa queda fuera de la transacción. No reenviar ante un resultado incierto.
     const unconfirmed = new ServiceUnavailableException(
@@ -65,9 +128,9 @@ export class WhatsAppMessagesService {
           },
           body: JSON.stringify({
             messaging_product: 'whatsapp',
-            to: pending.phone,
-            ...bookingPayload(pending.id, text, pending.menu),
-            biz_opaque_callback_data: pending.id,
+            to: phone,
+            ...payload,
+            biz_opaque_callback_data: callback,
           }),
         },
       );
@@ -76,7 +139,8 @@ export class WhatsAppMessagesService {
     }
     if (!response.ok) {
       if (response.status >= 500 || response.status === 408) throw unconfirmed;
-      await this.chats.updateReply('FALLIDO', pending.id);
+      if (callback && !callback.startsWith('reminder-'))
+        await this.chats.updateReply('FALLIDO', callback);
       throw new BadGatewayException(
         response.status === 401
           ? 'Meta rechazó el token de WhatsApp.'
@@ -100,10 +164,6 @@ export class WhatsAppMessagesService {
       !first.id.trim()
     )
       throw unconfirmed;
-    try {
-      return await this.chats.acceptReply(pending.id, first.id);
-    } catch {
-      throw unconfirmed;
-    }
+    return first.id;
   }
 }
