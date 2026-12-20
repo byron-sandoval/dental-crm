@@ -11,6 +11,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { DentistServicesModule } from './modules/dentist-services/dentist-services.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
 import { PatientsModule } from './modules/patients/patients.module';
+import { RemindersModule } from './modules/reminders/reminders.module';
 import { ScheduleExceptionsModule } from './modules/schedule-exceptions/schedule-exceptions.module';
 import { ServicesModule } from './modules/services/services.module';
 import { UsersModule } from './modules/users/users.module';
@@ -35,6 +36,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     AppointmentsModule,
     ConversationsModule,
     WhatsAppModule,
+    RemindersModule,
     AiModule,
   ],
 })

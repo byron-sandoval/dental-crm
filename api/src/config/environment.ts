@@ -36,6 +36,20 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     throw new Error('REDIS_HOST inválido');
   if (!env.REDIS_PASSWORD?.trim()) throw new Error('Falta REDIS_PASSWORD');
 
+  const reminder = env.WHATSAPP_REMINDER_TEMPLATE?.trim();
+  const language = env.WHATSAPP_REMINDER_LANGUAGE?.trim() || 'es';
+  if (
+    reminder &&
+    (!/^[a-z0-9_]+$/.test(reminder) ||
+      !/^es(_[A-Z]{2})?$/.test(language) ||
+      !env.WHATSAPP_ACCESS_TOKEN?.trim() ||
+      !/^v\d+\.\d+$/.test(env.WHATSAPP_API_VERSION ?? '') ||
+      !/^\d+$/.test(env.WHATSAPP_PHONE_NUMBER_ID ?? ''))
+  )
+    throw new Error(
+      'Revisá la plantilla y las credenciales de WhatsApp para recordatorios',
+    );
+
   const domain = env.AUTH0_DOMAIN;
   if (!domain || !isFQDN(domain)) {
     throw new Error('AUTH0_DOMAIN debe ser un dominio sin protocolo ni ruta');
@@ -64,6 +78,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
   }
 
   return {
+    WHATSAPP_REMINDER_TEMPLATE: reminder,
+    WHATSAPP_REMINDER_LANGUAGE: language,
     GOOGLE_GENERATIVE_AI_API_KEY: env.GOOGLE_GENERATIVE_AI_API_KEY?.trim(),
     GEMINI_MODEL: env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     WHATSAPP_PHONE_NUMBER_ID: env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
