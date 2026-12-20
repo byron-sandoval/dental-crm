@@ -79,6 +79,8 @@ enum EstadoMensaje {
 }
 
 enum TipoRecordatorio {
+  DIA_ANTERIOR
+  PREVIO_2H
   PREVIO_24H
   PREVIO_12H
   PREVIO_3H
