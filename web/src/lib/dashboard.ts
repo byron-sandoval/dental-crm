@@ -1,0 +1,142 @@
+import "server-only";
+import { TZDate } from "@date-fns/tz";
+import { z } from "zod";
+import { api, session } from "./api";
+import {
+  fullName,
+  states,
+  type Person,
+  type Clinic,
+  type Page,
+  type Dentist,
+  type Visit,
+  type Stats,
+  type Chat,
+  type Treatment,
+} from "./types";
+
+export type Query = Record<string, string | string[] | undefined>;
+export async function loadDashboard(query: Query) {
+  const { permissions } = await session();
+  const has = (p: string) => permissions.includes(p);
+  const user = await api<Person & { correo: string; telefono: string | null }>(
+    "/users/me",
+  );
+  const clinic = await api<Clinic>("/clinic");
+  const zone = clinic.zona_horaria;
+  const now = new TZDate(new Date(), zone);
+  const today = now.toISOString().slice(0, 10);
+  const date = z.iso.date().safeParse(query.fecha).data ?? today;
+  const days = z.enum(["1", "7", "30"]).safeParse(query.dias).data ?? "1";
+  const range =
+    z.enum(["7", "30"]).safeParse(query.grafica).data ??
+    (days === "30" ? "30" : "7");
+  const dentist = has("read:all-appointments")
+    ? z.uuid().safeParse(query.odontologo).data
+    : undefined;
+  const state = z.enum(Object.keys(states)).safeParse(query.estado).data;
+  const page =
+    z.coerce.number().int().min(1).max(100000).safeParse(query.pagina).data ??
+    1;
+  const [y, m, d] = date.split("-").map(Number);
+  const start = (offset: number) =>
+    new TZDate(y, m - 1, d + offset, zone).toISOString();
+  const summary = (dias: string) =>
+    has("read:dashboard")
+      ? api<Stats>(
+          "/dashboard?" +
+            new URLSearchParams({
+              fecha: date,
+              dias,
+              ...(dentist ? { odontologo_id: dentist } : {}),
+            }),
+        )
+      : null;
+  const agendaQuery = new URLSearchParams({
+    desde: start(0),
+    hasta: start(1),
+    limit: "6",
+    page: String(page),
+  });
+  if (dentist) agendaQuery.set("odontologo_id", dentist);
+  if (state) agendaQuery.set("estado", state);
+  const [stats, chart, dentists, services, visits, chats, ai] =
+    await Promise.all([
+      summary(days),
+      range === days ? null : summary(range),
+      has("read:dentists") ? api<Page<Dentist>>("/dentists?limit=100") : null,
+      has("read:services")
+        ? api<Page<Treatment & { id: string }>>("/services?limit=100")
+        : null,
+      has("read:appointments")
+        ? api<Page<Visit>>("/appointments?" + agendaQuery)
+        : null,
+      has("read:conversations")
+        ? api<Page<Chat>>("/conversations?limit=4")
+        : null,
+      has("read:ai")
+        ? api<{ activo: boolean }>("/ai/config").catch(() => null)
+        : null,
+    ]);
+  const doctors =
+    dentists?.data.map((doc) => ({
+      id: doc.id,
+      name: fullName(doc.usuario),
+      specialty: doc.especialidad,
+      available: doc.activo && doc.acepta_citas && doc.usuario.activo,
+    })) ?? [];
+  const rows = await Promise.all(
+    (visits?.data ?? []).map(async (v) => {
+      const person = has("read:patients")
+        ? await api<Person>("/patients/" + v.paciente_id).catch(() => null)
+        : null;
+      return {
+        id: v.id,
+        state: v.estado,
+        start: v.fecha_inicio,
+        end: v.fecha_fin,
+        patient: person ? fullName(person) : "Paciente",
+        doctor: doctors.find((o) => o.id === v.odontologo_id)?.name ?? "—",
+        treatment:
+          services?.data.find((s) => s.id === v.servicio_id)?.nombre ?? "—",
+      };
+    }),
+  );
+  return {
+    name: fullName(user),
+    email: user.correo,
+    phone: user.telefono,
+    first: user.nombres.split(" ")[0],
+    permissions,
+    clinic: {
+      name: clinic.nombre,
+      zone,
+      currency: clinic.moneda,
+      address: clinic.direccion,
+      phone: clinic.telefono,
+    },
+    today,
+    date,
+    days,
+    range,
+    dentist,
+    state,
+    page,
+    hour: now.getHours(),
+    stats,
+    chart: chart ?? stats,
+    doctors,
+    rows,
+    total: visits?.total ?? 0,
+    chats:
+      chats?.data.map((c) => ({
+        id: c.id,
+        name: c.nombre_contacto || "Contacto",
+        status: c.estado,
+        mode: c.modo,
+        last: c.ultimo_mensaje_en,
+      })) ?? [],
+    ai: ai?.activo ?? null,
+  };
+}
+export type DashboardData = Awaited<ReturnType<typeof loadDashboard>>;
