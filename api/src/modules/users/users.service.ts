@@ -26,6 +26,10 @@ export class UsersService {
     return this.users.list(query);
   }
 
+  profileRoles(auth0Id: string) {
+    return this.auth0.roleNames(auth0Id);
+  }
+
   async get(id: string) {
     const user = await this.users.get(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');

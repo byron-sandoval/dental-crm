@@ -136,6 +136,10 @@ export class Auth0ManagementService {
   }
 
   async hasRole(id: string, name: CreateUserDto['rol']) {
+    return (await this.roleNames(id)).includes(name);
+  }
+
+  async roleNames(id: string): Promise<string[]> {
     const response = await this.request(
       'users/' + encodeURIComponent(id) + '/roles',
     );
@@ -143,12 +147,13 @@ export class Auth0ManagementService {
     if (!Array.isArray(roles)) {
       throw new BadGatewayException('Respuesta de roles de Auth0 inválida');
     }
-    return roles.some(
-      (role: unknown) =>
-        role &&
-        typeof role === 'object' &&
-        'name' in role &&
-        role.name === name,
+    return roles.flatMap((role: unknown) =>
+      role &&
+      typeof role === 'object' &&
+      'name' in role &&
+      typeof role.name === 'string'
+        ? [role.name]
+        : [],
     );
   }
 
