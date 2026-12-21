@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ClinicHoursModule } from './modules/clinic-hours/clinic-hours.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DentistServicesModule } from './modules/dentist-services/dentist-services.module';
 import { DentistsModule } from './modules/dentists/dentists.module';
 import { PatientsModule } from './modules/patients/patients.module';
@@ -35,6 +36,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     PatientsModule,
     AppointmentsModule,
     ConversationsModule,
+    DashboardModule,
     WhatsAppModule,
     RemindersModule,
     AiModule,
