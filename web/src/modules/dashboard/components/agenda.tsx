@@ -75,7 +75,7 @@ export function Agenda({
                   "Estado",
                   "Acciones",
                 ].map((t) => (
-                  <th key={t} className="px-4 py-3 font-semibold">
+                  <th key={t} className="px-4 py-3 font-semibold last:text-center">
                     {t}
                   </th>
                 ))}

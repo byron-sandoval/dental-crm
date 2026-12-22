@@ -138,7 +138,7 @@ export function Catalog({
             <span>Precio</span>
             <span>Duración</span>
             <span>Tipo de reserva</span>
-            {canManage && <span>Acciones</span>}
+            {canManage && <span className="text-center">Acciones</span>}
           </div>
           {items.data.map((s) => (
             <article
