@@ -18,7 +18,14 @@ import { List } from "@/components/ui/list";
 import { Directory } from "@/modules/directory/components/directory";
 import { NewVisit } from "@/modules/appointments/components/new-visit";
 
-export function Dashboard({ data }: { data: DashboardData }) {
+export function Dashboard({
+  data,
+  children,
+}: {
+  data: DashboardData;
+  children?: React.ReactNode;
+}) {
+  const settings = !!children;
   const router = useRouter();
   const [busy, start] = useTransition();
   const [compact, collapse] = useState(false);
@@ -42,10 +49,17 @@ export function Dashboard({ data }: { data: DashboardData }) {
       if (v) query.set(k, v);
       else query.delete(k);
     filter("");
+    if (settings) return router.push("/?" + query + "#agenda");
     start(() => router.replace("/?" + query, { scroll: false }));
   };
   const select: Controls["select"] = (title, chatId) => {
     show(false);
+    if (!chatId && title === "Configuración de la clínica") {
+      if (!settings) router.push("/configuracion");
+      return;
+    }
+    if (settings && !chatId && ["Dashboard", "Agenda", "Citas"].includes(title))
+      return router.push(title === "Dashboard" ? "/" : "/#agenda");
     if (title === "Dashboard") window.scrollTo({ top: 0 });
     else if (title === "Agenda" || title === "Citas")
       document.getElementById("agenda")?.scrollIntoView();
@@ -63,6 +77,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       complete(error ?? message);
     });
   const sidebar = {
+    activePage: settings ? "Configuración de la clínica" : undefined,
     data,
     select,
     collapse: () => collapse(!compact),
@@ -132,17 +147,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             }))}
           />
         );
-      case "Configuración de la clínica":
-        return (
-          <List
-            items={[
-              { name: clinic.name, detail: clinic.address },
-              { name: "Teléfono", detail: clinic.phone },
-              { name: "Zona horaria", detail: clinic.zone },
-              { name: "Moneda", detail: clinic.currency },
-            ]}
-          />
-        );
       case "Recordatorios":
         return (
           <p>
@@ -204,6 +208,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       </Dialog.Root>
       <div className="min-w-0 flex-1">
         <Header
+          settings={settings}
           {...{ data, select, change, search, filter }}
           open={() => show(true)}
         />
@@ -215,129 +220,142 @@ export function Dashboard({ data }: { data: DashboardData }) {
             aria-busy={busy}
             className="mx-auto max-w-[1700px] space-y-6 p-4 sm:p-6 xl:p-7 aria-busy:opacity-70"
           >
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  ¡{greeting}, {data.first}!
-                </h1>
-                <p className="mt-1 text-muted">
-                  {stats
-                    ? "Este es el resumen de tu clínica"
-                    : "Esta es tu agenda"}{" "}
-                  {data.days !== "1" && stats
-                    ? "para el período seleccionado."
-                    : data.date === data.today
-                      ? "para hoy."
-                      : "para el día seleccionado."}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="control relative">
-                  <CalendarDays className="text-brand" size={16} />
-                  <span className="first-letter:uppercase">{date}</span>
-                  <input
-                    type="date"
-                    aria-label="Fecha de la agenda y fin del período"
-                    className="absolute inset-0 w-full cursor-pointer opacity-0"
-                    value={data.date}
-                    onClick={(e) => {
-                      if (e.currentTarget.showPicker) {
-                        e.preventDefault();
-                        e.currentTarget.showPicker();
-                      }
-                    }}
-                    onChange={(e) => {
-                      if (e.target.value)
-                        change({
-                          fecha: e.target.value,
-                          dias: "1",
-                          pagina: "",
-                        });
-                    }}
-                  />
-                </label>
-                {stats && (
-                  <div className="flex rounded-xl border border-line bg-line/40 p-1 text-[13px]">
-                    {["1", "7", "30"].map((d) => (
-                      <button
-                        key={d}
-                        aria-pressed={
-                          data.days === d &&
-                          (d !== "1" || data.date === data.today)
-                        }
-                        className="rounded-lg px-3 py-1 text-muted aria-pressed:bg-paper aria-pressed:text-ink aria-pressed:shadow-sm"
-                        onClick={() =>
-                          change({
-                            dias: d,
-                            fecha: "",
-                            grafica: "",
-                            pagina: "",
-                          })
-                        }
-                      >
-                        {d === "1" ? "Hoy" : d + " días"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            {stats && chart && (
+            {children ?? (
               <>
-                <Indicators stats={stats} days={data.days} />
-                <section>
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-lg font-semibold tracking-tight">
-                        Estadísticas y rendimiento
-                      </h2>
-                      <p className="subtitle">
-                        Tendencia de citas, distribución de estados y servicios
-                        más solicitados.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {data.doctors.length > 1 &&
-                        data.permissions.includes("read:all-appointments") && (
-                          <select
-                            aria-label="Odontólogo"
-                            className="control max-w-56"
-                            value={data.dentist ?? ""}
-                            onChange={(e) =>
-                              change({ odontologo: e.target.value, pagina: "" })
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                      ¡{greeting}, {data.first}!
+                    </h1>
+                    <p className="mt-1 text-muted">
+                      {stats
+                        ? "Este es el resumen de tu clínica"
+                        : "Esta es tu agenda"}{" "}
+                      {data.days !== "1" && stats
+                        ? "para el período seleccionado."
+                        : data.date === data.today
+                          ? "para hoy."
+                          : "para el día seleccionado."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="control relative">
+                      <CalendarDays className="text-brand" size={16} />
+                      <span className="first-letter:uppercase">{date}</span>
+                      <input
+                        type="date"
+                        aria-label="Fecha de la agenda y fin del período"
+                        className="absolute inset-0 w-full cursor-pointer opacity-0"
+                        value={data.date}
+                        onClick={(e) => {
+                          if (e.currentTarget.showPicker) {
+                            e.preventDefault();
+                            e.currentTarget.showPicker();
+                          }
+                        }}
+                        onChange={(e) => {
+                          if (e.target.value)
+                            change({
+                              fecha: e.target.value,
+                              dias: "1",
+                              pagina: "",
+                            });
+                        }}
+                      />
+                    </label>
+                    {stats && (
+                      <div className="flex rounded-xl border border-line bg-line/40 p-1 text-[13px]">
+                        {["1", "7", "30"].map((d) => (
+                          <button
+                            key={d}
+                            aria-pressed={
+                              data.days === d &&
+                              (d !== "1" || data.date === data.today)
+                            }
+                            className="rounded-lg px-3 py-1 text-muted aria-pressed:bg-paper aria-pressed:text-ink aria-pressed:shadow-sm"
+                            onClick={() =>
+                              change({
+                                dias: d,
+                                fecha: "",
+                                grafica: "",
+                                pagina: "",
+                              })
                             }
                           >
-                            <option value="">Todos los odontólogos</option>
-                            {data.doctors.map((o) => (
-                              <option value={o.id} key={o.id}>
-                                {o.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      <select
-                        aria-label="Período de las gráficas"
-                        className="control"
-                        value={data.range}
-                        onChange={(e) => change({ grafica: e.target.value })}
-                      >
-                        <option value="7">Últimos 7 días</option>
-                        <option value="30">Últimos 30 días</option>
-                      </select>
-                    </div>
+                            {d === "1" ? "Hoy" : d + " días"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <Charts
-                    stats={chart}
-                    range={data.range}
-                    currency={clinic.currency}
-                  />
-                </section>
+                </div>
+                {stats && chart && (
+                  <>
+                    <Indicators stats={stats} days={data.days} />
+                    <section>
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-lg font-semibold tracking-tight">
+                            Estadísticas y rendimiento
+                          </h2>
+                          <p className="subtitle">
+                            Tendencia de citas, distribución de estados y
+                            servicios más solicitados.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {data.doctors.length > 1 &&
+                            data.permissions.includes(
+                              "read:all-appointments",
+                            ) && (
+                              <select
+                                aria-label="Odontólogo"
+                                className="control max-w-56"
+                                value={data.dentist ?? ""}
+                                onChange={(e) =>
+                                  change({
+                                    odontologo: e.target.value,
+                                    pagina: "",
+                                  })
+                                }
+                              >
+                                <option value="">Todos los odontólogos</option>
+                                {data.doctors.map((o) => (
+                                  <option value={o.id} key={o.id}>
+                                    {o.name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          <select
+                            aria-label="Período de las gráficas"
+                            className="control"
+                            value={data.range}
+                            onChange={(e) =>
+                              change({ grafica: e.target.value })
+                            }
+                          >
+                            <option value="7">Últimos 7 días</option>
+                            <option value="30">Últimos 30 días</option>
+                          </select>
+                        </div>
+                      </div>
+                      <Charts
+                        stats={chart}
+                        range={data.range}
+                        currency={clinic.currency}
+                      />
+                    </section>
+                  </>
+                )}
+                <Agenda
+                  {...{ data, change, select, busy, search }}
+                  confirm={(visit) =>
+                    setPanel({ title: "Confirmar cita", visit })
+                  }
+                />
               </>
             )}
-            <Agenda
-              {...{ data, change, select, busy, search }}
-              confirm={(visit) => setPanel({ title: "Confirmar cita", visit })}
-            />
           </motion.main>
         </MotionConfig>
       </div>

@@ -15,6 +15,7 @@ import type { Controls } from "@/modules/dashboard/types";
 import { profileRoles } from "@/modules/users/actions";
 
 export function Header({
+  settings = false,
   data,
   select,
   change,
@@ -22,6 +23,7 @@ export function Header({
   filter,
   open,
 }: {
+  settings?: boolean;
   search: string;
   filter: (s: string) => void;
   open: () => void;
@@ -61,7 +63,7 @@ export function Header({
         <MenuIcon size={18} />
       </button>
       <div className="flex min-w-0 flex-1 justify-center">
-        {data.permissions.includes("read:appointments") && (
+        {!settings && data.permissions.includes("read:appointments") && (
           <label className="flex h-10 w-full max-w-md items-center gap-2 rounded-xl border border-line bg-canvas px-3 text-muted focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
             <Search size={16} />
             <input
@@ -104,6 +106,7 @@ export function Header({
                   className="nav-item cursor-pointer"
                   onSelect={() => {
                     change({ estado: "PENDIENTE", pagina: "" });
+                    if (settings) return;
                     select("Agenda");
                   }}
                 >

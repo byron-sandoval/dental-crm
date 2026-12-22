@@ -5,7 +5,7 @@ export const auth0 = new Auth0Client({
   authorizationParameters: {
     audience: process.env.AUTH0_AUDIENCE,
     scope: [
-      "openid profile email read:profile read:clinic read:dashboard",
+      "openid profile email read:profile read:clinic update:clinic read:dashboard",
       "read:appointments read:all-appointments create:appointments update:appointments",
       "read:patients read:all-patients read:dentists read:services read:dentist-services",
       "read:clinic-hours read:schedule-exceptions read:dentist-blocks read:all-dentist-blocks",

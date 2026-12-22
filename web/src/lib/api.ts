@@ -33,12 +33,15 @@ export async function api<T>(
     method,
     headers: {
       Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(body && !(body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body:
+      body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(body instanceof FormData ? 30000 : 10000),
   });
   if (!res.ok) throw new ApiError(res.status);
   return res.json();

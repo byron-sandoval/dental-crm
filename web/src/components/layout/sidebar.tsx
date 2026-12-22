@@ -12,12 +12,12 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
   Users,
   X,
 } from "lucide-react";
 import type { DashboardData } from "@/modules/dashboard/queries";
+import { Logo } from "@/modules/clinic/components/logo";
 
 const groups = [
   [
@@ -56,14 +56,22 @@ const groups = [
 ] as const;
 
 type Props = {
+  activePage?: string;
   data: DashboardData;
   compact: boolean;
   collapse: () => void;
   close: () => void;
   select: (name: string) => void;
 };
-export function Sidebar({ data, compact, collapse, close, select }: Props) {
-  const active = data.stats ? "Dashboard" : "Agenda";
+export function Sidebar({
+  activePage,
+  data,
+  compact,
+  collapse,
+  close,
+  select,
+}: Props) {
+  const active = activePage ?? (data.stats ? "Dashboard" : "Agenda");
   return (
     <div className="flex h-full flex-col bg-paper">
       <div
@@ -74,8 +82,8 @@ export function Sidebar({ data, compact, collapse, close, select }: Props) {
       >
         {!compact && (
           <>
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#4f46e5] text-white">
-              <Sparkles size={20} />
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#4f46e5] text-white">
+              <Logo url={data.clinic.logo} />
             </span>
             <div className="min-w-0 flex-1">
               <h2

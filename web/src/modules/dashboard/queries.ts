@@ -12,7 +12,7 @@ import type { Chat } from "@/modules/conversations/types";
 import type { Stats } from "@/modules/dashboard/types";
 
 export type Query = Record<string, string | string[] | undefined>;
-export async function loadDashboard(query: Query) {
+export async function loadDashboard(query: Query, settings = false) {
   const { permissions } = await session();
   const has = (p: string) => permissions.includes(p);
   const user = await api<Person & { correo: string; telefono: string | null }>(
@@ -59,15 +59,15 @@ export async function loadDashboard(query: Query) {
   const [stats, chart, dentists, services, visits, chats, ai] =
     await Promise.all([
       summary(days),
-      range === days ? null : summary(range),
+      settings || range === days ? null : summary(range),
       has("read:dentists") ? api<Page<Dentist>>("/dentists?limit=100") : null,
-      has("read:services")
+      !settings && has("read:services")
         ? api<Page<Treatment & { id: string }>>("/services?limit=100")
         : null,
-      has("read:appointments")
+      !settings && has("read:appointments")
         ? api<Page<Visit>>("/appointments?" + agendaQuery)
         : null,
-      has("read:conversations")
+      !settings && has("read:conversations")
         ? api<Page<Chat>>("/conversations?limit=4")
         : null,
       has("read:ai")
@@ -99,6 +99,7 @@ export async function loadDashboard(query: Query) {
     }),
   );
   return {
+    settings: settings ? clinic : undefined,
     name: fullName(user),
     email: user.correo,
     phone: user.telefono,
@@ -106,6 +107,7 @@ export async function loadDashboard(query: Query) {
     permissions,
     clinic: {
       name: clinic.nombre,
+      logo: clinic.logo_url,
       zone,
       currency: clinic.moneda,
       address: clinic.direccion,
