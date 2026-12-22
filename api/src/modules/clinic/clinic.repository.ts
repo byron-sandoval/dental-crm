@@ -30,9 +30,12 @@ export class ClinicRepository {
     return this.db.configuracionClinica.findFirst({ select: fields });
   }
 
-  async update(data: UpdateClinicDto) {
+  async update(data: UpdateClinicDto, previousLogo?: string | null) {
     // El índice clinica_unica garantiza que hay como máximo una fila.
     const [clinic] = await this.db.configuracionClinica.updateManyAndReturn({
+      ...(previousLogo !== undefined
+        ? { where: { logo_url: previousLogo } }
+        : {}),
       data,
       select: fields,
     });

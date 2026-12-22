@@ -1,15 +1,20 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ClinicRepository } from './clinic.repository';
+import { StorageService } from '../storage/storage.service';
 import type { ClinicDto, UpdateClinicDto } from './dto/clinic.dto';
 import type { ClinicResponseDto } from './dto/clinic-response.dto';
 
 @Injectable()
 export class ClinicService {
-  constructor(private readonly clinic: ClinicRepository) {}
+  constructor(
+    private readonly clinic: ClinicRepository,
+    private readonly storage: StorageService,
+  ) {}
 
   async get(): Promise<ClinicResponseDto> {
     const current = await this.clinic.get();
@@ -40,9 +45,17 @@ export class ClinicService {
   async update(input: UpdateClinicDto): Promise<ClinicResponseDto> {
     if (!Object.values(input).some((value) => value !== undefined))
       throw new BadRequestException('Indicá al menos un campo para actualizar');
-    const updated = await this.clinic.update(input);
+    const previous =
+      input.logo_url === undefined ? undefined : (await this.get()).logo_url;
+    const updated = await this.clinic.update(input, previous);
+    if (!updated && previous !== undefined)
+      throw new ConflictException(
+        'El logotipo cambió. Recargá la configuración.',
+      );
     if (!updated)
       throw new NotFoundException('La clínica todavía no está configurada');
+    if (previous && previous !== updated.logo_url)
+      await this.storage.removePreviousLogo(previous);
     return updated;
   }
 }
