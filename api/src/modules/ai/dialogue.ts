@@ -74,13 +74,16 @@ export function requestDate(text: string, zone: string) {
 }
 
 export function describe(item: ServiceResponseDto, currency?: string) {
+  if (item.tipo_precio === 'DESDE' && item.precio != null && currency) {
+    const amount = item.precio.toLocaleString('en-US');
+    const minimum = currency === 'NIO' ? 'C$' + amount : amount + ' ' + currency;
+    return `🦷 ${item.nombre}: desde ${minimum}. Duración: ${item.duracion_minutos} minutos. El costo final dependerá de la valoración del odontólogo.`;
+  }
   let price = 'el precio se define tras una valoración';
   if (item.tipo_precio !== 'PREVIA_VALORACION') {
     price =
       item.precio != null && currency
-        ? (item.tipo_precio === 'DESDE'
-            ? 'el precio parte de '
-            : 'el precio es de ') +
+        ? 'el precio es de ' +
           (currency === 'NIO'
             ? 'C$' + item.precio
             : item.precio + ' ' + currency)

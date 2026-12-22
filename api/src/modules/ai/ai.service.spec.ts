@@ -158,7 +158,7 @@ describe('Asistente de IA', () => {
         {
           nombre: 'Limpieza',
           tipo_precio: 'DESDE',
-          precio: 800,
+          precio: 1200,
           duracion_minutos: 45,
         },
       ],
@@ -167,7 +167,7 @@ describe('Asistente de IA', () => {
       controller.preview({ mensaje: '¿Cuánto cuesta una limpieza?' }),
     ).resolves.toMatchObject({
       respuesta: expect.stringContaining(
-        'Limpieza: dura 45 minutos y el precio parte de C$800.',
+        'Limpieza: desde C$1,200. Duración: 45 minutos. El costo final dependerá de la valoración del odontólogo.',
       ),
     });
     expect(list).toHaveBeenCalledWith(

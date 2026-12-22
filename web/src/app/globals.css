@@ -1,26 +1,89 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+@custom-variant dark (&:where(.dark, .dark *));
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-canvas: var(--canvas);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-tint: var(--tint);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  --paper: white;
+  --canvas: #f8fafc;
+  --line: #e2e8f0;
+  --ink: #0f172a;
+  --muted: #475569;
+  --brand: #4f46e5;
+  --tint: #eef2ff;
 }
-
+.dark {
+  color-scheme: dark;
+  --paper: #151e30;
+  --canvas: #0c1322;
+  --line: #2a3850;
+  --ink: #f1f5f9;
+  --muted: #b5c2d6;
+  --brand: #a5b4fc;
+  --tint: #272f54;
+}
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font:
+    14px/1.45 "Geist Variable",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+svg.lucide {
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-paper shadow-[0_1px_3px_#0f172a08];
+  }
+  .control,
+  .primary,
+  .icon {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border border-line bg-paper px-3 text-[13px] font-medium whitespace-nowrap transition-colors hover:bg-tint;
+  }
+  .icon {
+    @apply size-9 p-0 text-muted;
+  }
+  .primary {
+    @apply border-transparent bg-[#4f46e5] px-4 text-white hover:bg-[#4338ca];
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink;
+  }
+  .subtitle {
+    @apply mt-0.5 text-[13px] text-muted;
+  }
+  .title {
+    @apply text-[15px] font-semibold tracking-tight;
+  }
+  .nav-item {
+    @apply flex min-h-9 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium text-muted hover:bg-tint hover:text-brand;
+  }
+  .badge {
+    @apply inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[#4f46e5] text-xs font-semibold text-white;
+  }
+  .empty {
+    @apply flex min-h-32 items-center justify-center px-4 py-8 text-center text-sm text-muted;
+  }
 }

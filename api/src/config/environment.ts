@@ -78,6 +78,9 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
   }
 
   return {
+    SUPABASE_URL: env.SUPABASE_URL?.trim(),
+    SUPABASE_SECRET_KEY: env.SUPABASE_SECRET_KEY?.trim(),
+    SUPABASE_STORAGE_BUCKET: env.SUPABASE_STORAGE_BUCKET?.trim(),
     WHATSAPP_REMINDER_TEMPLATE: reminder,
     WHATSAPP_REMINDER_LANGUAGE: language,
     GOOGLE_GENERATIVE_AI_API_KEY: env.GOOGLE_GENERATIVE_AI_API_KEY?.trim(),

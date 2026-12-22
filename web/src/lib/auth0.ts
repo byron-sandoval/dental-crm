@@ -1,0 +1,19 @@
+import "server-only";
+import { Auth0Client } from "@auth0/nextjs-auth0/server";
+
+export const auth0 = new Auth0Client({
+  authorizationParameters: {
+    audience: process.env.AUTH0_AUDIENCE,
+    scope: [
+      "create:services update:services delete:services",
+      "create:dentists update:dentists delete:dentists",
+      "create:dentist-services delete:dentist-services",
+      "openid profile email read:profile read:clinic update:clinic read:dashboard",
+      "read:appointments read:all-appointments create:appointments update:appointments",
+      "read:patients read:all-patients read:dentists read:services read:dentist-services",
+      "read:clinic-hours read:schedule-exceptions read:dentist-blocks read:all-dentist-blocks",
+      "read:users read:conversations read:ai update:ai",
+    ].join(" "),
+  },
+  enableAccessTokenEndpoint: false,
+});

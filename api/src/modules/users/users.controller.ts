@@ -81,6 +81,14 @@ export class UsersController {
     return this.users.get(req.user.id);
   }
 
+  @Get('me/roles')
+  @Permissions(['read:profile'])
+  @ApiOperation({ summary: 'Consultar mis roles en Auth0' })
+  @ApiOkResponse({ type: [String] })
+  profileRoles(@Req() req: UserRequest) {
+    return this.users.profileRoles(req.user.auth0Id);
+  }
+
   @Patch('me')
   @ApiOperation({
     summary: 'Actualizar mi perfil',
