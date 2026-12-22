@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type { DashboardData } from "@/lib/dashboard";
+import type { DashboardData } from "@/modules/dashboard/queries";
 
 const groups = [
   [

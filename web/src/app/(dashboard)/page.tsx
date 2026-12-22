@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import { loadDashboard, type Query } from "@/lib/dashboard";
-import { Dashboard } from "@/components/dashboard";
+import { loadDashboard, type Query } from "@/modules/dashboard/queries";
+import { Dashboard } from "@/modules/dashboard/components/dashboard";
 
 async function Panel({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;

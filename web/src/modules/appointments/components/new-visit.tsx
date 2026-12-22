@@ -1,134 +1,21 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useList } from "@/hooks/use-list";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { booking, type Booking } from "@/lib/booking";
-import { assignments, createVisit, directory, history } from "@/app/actions";
-import type { DashboardData } from "@/lib/dashboard";
-
-export function Modal({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Dialog.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="card fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(92%,490px)] -translate-1/2 overflow-y-auto p-6 shadow-xl"
-        >
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <Dialog.Title className="text-lg font-semibold">
-              {title}
-            </Dialog.Title>
-            <Dialog.Close className="icon" aria-label="Cerrar">
-              <X size={17} />
-            </Dialog.Close>
-          </div>
-          {children}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-type Entry = { id?: string; name: string; detail?: string };
-function useList(section: string, term = "", chatId?: string) {
-  const [result, setResult] = useState<{ key: string; items?: Entry[] }>();
-  const key = JSON.stringify([section, term, chatId]);
-  useEffect(() => {
-    if (!section) return;
-    let active = true;
-    const timer = setTimeout(
-      () => {
-        const load = chatId
-          ? history(chatId)
-          : section === "asignaciones"
-            ? assignments(term)
-            : directory(section, term);
-        load
-          .then((items) => {
-            if (active) setResult({ key, items });
-          })
-          .catch(() => {
-            if (active) setResult({ key });
-          });
-      },
-      term ? 250 : 0,
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [section, term, chatId, key]);
-  return result?.key === key ? (result.items ?? null) : undefined;
-}
-export function List({ items }: { items?: Entry[] | null }) {
-  if (!items?.length)
-    return (
-      <p className="empty">
-        {items === undefined
-          ? "Cargando…"
-          : items === null
-            ? "No se pudo realizar la consulta."
-            : "Sin resultados."}
-      </p>
-    );
-  return (
-    <ul className="divide-y divide-line">
-      {items.map((r, i) => (
-        <li key={r.id ?? i} className="py-3 wrap-break-word">
-          <strong className="font-medium">{r.name}</strong>
-          <p className="subtitle whitespace-pre-wrap">{r.detail}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-export function Directory({
-  section,
-  chatId,
-}: {
-  section: string;
-  chatId?: string;
-}) {
-  const [term, setTerm] = useState("");
-  const items = useList(section, term, chatId);
-  return (
-    <>
-      {["Pacientes", "Servicios", "Usuarios"].includes(section) && (
-        <input
-          type="search"
-          className="field"
-          maxLength={100}
-          placeholder="Buscar por nombre…"
-          aria-label="Buscar"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-        />
-      )}
-      <List items={items} />
-    </>
-  );
-}
+import { booking, type Booking } from "@/modules/appointments/schemas";
+import { createVisit } from "../actions";
 
 export function NewVisit({
   data,
   done,
 }: {
-  data: DashboardData;
+  data: {
+    date: string;
+    today: string;
+    dentist?: string;
+    doctors: { id: string; name: string; available: boolean }[];
+  };
   done: () => void;
 }) {
   const [term, setTerm] = useState("");

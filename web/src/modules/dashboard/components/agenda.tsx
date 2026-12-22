@@ -5,14 +5,10 @@ import {
   ChevronRight,
   MessageSquare,
 } from "lucide-react";
-import type { DashboardData } from "@/lib/dashboard";
-import { states, initials } from "@/lib/types";
+import { initials } from "@/lib/names";
+import { states } from "@/modules/appointments/types";
+import type { Controls } from "@/modules/dashboard/types";
 
-export type Controls = {
-  data: DashboardData;
-  change: (params: Record<string, string>) => void;
-  select: (label: string, chatId?: string) => void;
-};
 export function Agenda({
   data,
   change,
@@ -167,7 +163,8 @@ export function Agenda({
               <div className="flex items-center gap-2">
                 <Bot size={20} className="text-brand" />
                 <h3 className="title">
-                  Asistente virtual Dal<span className="text-[#2563EB]">ia</span>
+                  Asistente virtual Dal
+                  <span className="text-[#2563EB]">ia</span>
                 </h3>
                 <button
                   onClick={() => select("Asistente virtual Dalia")}

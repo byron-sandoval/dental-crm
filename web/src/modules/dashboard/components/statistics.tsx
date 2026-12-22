@@ -17,7 +17,9 @@ import {
   UserRoundPlus,
   XCircle,
 } from "lucide-react";
-import { price, states, type State, type Stats } from "@/lib/types";
+import { states, type State } from "@/modules/appointments/types";
+import { price } from "@/modules/services/price";
+import type { Stats } from "@/modules/dashboard/types";
 
 export function Indicators({ stats, days }: { stats: Stats; days: string }) {
   const { periodo: p, anterior: a } = stats;

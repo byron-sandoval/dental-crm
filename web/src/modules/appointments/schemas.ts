@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const booking = z.object({
   paciente_id: z.uuid(),
   odontologo_id: z.uuid(),

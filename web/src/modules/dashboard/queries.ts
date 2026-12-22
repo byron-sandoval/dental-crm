@@ -1,19 +1,15 @@
 import "server-only";
 import { TZDate } from "@date-fns/tz";
 import { z } from "zod";
-import { api, session } from "./api";
-import {
-  fullName,
-  states,
-  type Person,
-  type Clinic,
-  type Page,
-  type Dentist,
-  type Visit,
-  type Stats,
-  type Chat,
-  type Treatment,
-} from "./types";
+import { api, session } from "@/lib/api";
+import type { Page, Person } from "@/types/common";
+import { fullName } from "@/lib/names";
+import { states, type Visit } from "@/modules/appointments/types";
+import type { Clinic } from "@/modules/clinic/types";
+import type { Dentist } from "@/modules/dentists/types";
+import type { Treatment } from "@/modules/services/types";
+import type { Chat } from "@/modules/conversations/types";
+import type { Stats } from "@/modules/dashboard/types";
 
 export type Query = Record<string, string | string[] | undefined>;
 export async function loadDashboard(query: Query) {
