@@ -21,7 +21,9 @@ import { NewVisit } from "@/modules/appointments/components/new-visit";
 export function Dashboard({
   data,
   children,
+  activePage,
 }: {
+  activePage?: string;
   data: DashboardData;
   children?: React.ReactNode;
 }) {
@@ -55,9 +57,10 @@ export function Dashboard({
   const select: Controls["select"] = (title, chatId) => {
     show(false);
     if (!chatId && title === "Configuración de la clínica") {
-      if (!settings) router.push("/configuracion");
+      router.push("/configuracion");
       return;
     }
+    if (!chatId && title === "Servicios") return router.push("/servicios");
     if (settings && !chatId && ["Dashboard", "Agenda", "Citas"].includes(title))
       return router.push(title === "Dashboard" ? "/" : "/#agenda");
     if (title === "Dashboard") window.scrollTo({ top: 0 });
@@ -77,7 +80,8 @@ export function Dashboard({
       complete(error ?? message);
     });
   const sidebar = {
-    activePage: settings ? "Configuración de la clínica" : undefined,
+    activePage:
+      activePage ?? (settings ? "Configuración de la clínica" : undefined),
     data,
     select,
     collapse: () => collapse(!compact),

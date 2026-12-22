@@ -25,7 +25,7 @@ export const session = cache(async () => {
 
 export async function api<T>(
   path: string,
-  method: "GET" | "POST" | "PATCH" = "GET",
+  method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
   body?: unknown,
 ): Promise<T> {
   const { token } = await session();

@@ -13,7 +13,7 @@ export function Directory({
   const items = useList(section, term, chatId);
   return (
     <>
-      {["Pacientes", "Servicios", "Usuarios"].includes(section) && (
+      {["Pacientes", "Usuarios"].includes(section) && (
         <input
           type="search"
           className="field"

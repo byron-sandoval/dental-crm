@@ -3,7 +3,7 @@ import { auth0 } from "./lib/auth0";
 
 export async function proxy(request: NextRequest) {
   if (
-    ["/", "/configuracion"].includes(request.nextUrl.pathname) &&
+    ["/", "/configuracion", "/servicios"].includes(request.nextUrl.pathname) &&
     !(await auth0.getSession(request))
   ) {
     return NextResponse.redirect(new URL("/auth/login", request.url));

@@ -73,9 +73,9 @@ export function Agenda({
                   "Servicio",
                   "Odontólogo",
                   "Estado",
-                  "",
+                  "Acciones",
                 ].map((t) => (
-                  <th key={t} className="px-4 py-3 font-medium">
+                  <th key={t} className="px-4 py-3 font-semibold">
                     {t}
                   </th>
                 ))}
@@ -162,10 +162,7 @@ export function Agenda({
             <article id="dalia" className="card scroll-mt-20 p-5">
               <div className="flex items-center gap-2">
                 <Bot size={20} className="text-brand" />
-                <h3 className="title">
-                  Asistente virtual Dal
-                  <span className="text-[#2563EB]">ia</span>
-                </h3>
+                <h3 className="title">Asistente virtual Dalia</h3>
                 <button
                   onClick={() => select("Asistente virtual Dalia")}
                   className="control ml-auto"

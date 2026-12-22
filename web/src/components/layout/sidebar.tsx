@@ -138,16 +138,7 @@ export function Sidebar({
                     <Icon size={17} />
                     {!compact && (
                       <>
-                        <span>
-                          {label === "Asistente virtual Dalia" ? (
-                            <>
-                              Asistente virtual Dal
-                              <span className="text-[#2563EB]">ia</span>
-                            </>
-                          ) : (
-                            label
-                          )}
-                        </span>
+                        <span>{label}</span>
                         {label === "Conversaciones de WhatsApp" &&
                           !!data.stats?.conversaciones_pendientes && (
                             <span className="badge ml-auto">

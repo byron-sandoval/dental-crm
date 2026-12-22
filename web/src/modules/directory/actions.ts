@@ -4,7 +4,6 @@ import { z } from "zod";
 import type { Page, Person } from "@/types/common";
 import { fullName } from "@/lib/names";
 import type { Clinic } from "@/modules/clinic/types";
-import { listServices } from "@/modules/services/queries";
 import { listHours, listExceptions } from "@/modules/clinic/queries";
 import { listChats } from "@/modules/conversations/queries";
 
@@ -25,8 +24,6 @@ export async function directory(section: string, term = "") {
         detail: row.telefono ?? row.correo,
       }));
     }
-    case "Servicios":
-      return listServices(filter, clinic.moneda);
     case "Horarios":
       return listHours();
     case "Excepciones y bloqueos":
