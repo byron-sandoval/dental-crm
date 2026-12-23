@@ -65,8 +65,9 @@ export class RemindersService {
       },
     });
     const rows = visits.flatMap((visit) => {
-      const due = schedule(visit.fecha_inicio);
+      const due = schedule(visit.fecha_inicio, visit.confirmada_en);
       if (
+        !due ||
         due < cutoff ||
         due < (visit.confirmada_en ?? now) ||
         due < (visit.paciente.consentimiento_en ?? now) ||
@@ -109,6 +110,7 @@ export class RemindersService {
         cita: {
           select: {
             fecha_inicio: true,
+            confirmada_en: true,
             paciente: { select: { telefono: true } },
           },
         },
@@ -124,10 +126,14 @@ export class RemindersService {
       fecha_inicio: start,
       paciente: { telefono },
     } = reminder.cita;
-    const planned = reminderSchedule(clinic.zona_horaria)(start);
+    const planned = reminderSchedule(clinic.zona_horaria)(
+      start,
+      reminder.cita.confirmada_en,
+    );
     const due = reminder.programado_para;
     if (
       reminder.tipo !== 'DIA_ANTERIOR' ||
+      !planned ||
       +planned !== +due ||
       +now - +due > grace ||
       start <= now
