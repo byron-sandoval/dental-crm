@@ -115,6 +115,8 @@ export function Sidebar({
           const visible = items.filter(
             ([, , permission]) =>
               data.permissions.includes(permission) ||
+              (permission === "read:schedule-exceptions" &&
+                data.permissions.includes("read:dentist-blocks")) ||
               (permission === "read:clinic-hours" &&
                 data.permissions.includes("read:dentist-hours")),
           );

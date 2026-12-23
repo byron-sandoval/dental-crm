@@ -3,14 +3,11 @@ import { api } from "@/lib/api";
 import { z } from "zod";
 import type { Page, Person } from "@/types/common";
 import { fullName } from "@/lib/names";
-import type { Clinic } from "@/modules/clinic/types";
-import { listExceptions } from "@/modules/clinic/queries";
 import { listChats } from "@/modules/conversations/queries";
 
 export async function directory(section: string, term = "") {
   const search = z.string().trim().max(100).parse(term);
   const filter = search ? "&search=" + encodeURIComponent(search) : "";
-  const clinic = await api<Clinic>("/clinic");
   switch (section) {
     case "Pacientes":
     case "Usuarios": {
@@ -24,8 +21,6 @@ export async function directory(section: string, term = "") {
         detail: row.telefono ?? row.correo,
       }));
     }
-    case "Excepciones y bloqueos":
-      return listExceptions(clinic.zona_horaria);
     case "Atención humana":
     case "Conversaciones de WhatsApp":
       return listChats(section === "Atención humana");
