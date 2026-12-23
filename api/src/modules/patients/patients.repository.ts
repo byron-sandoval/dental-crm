@@ -19,13 +19,13 @@ const summary = {
   apellidos: true,
   telefono: true,
   correo: true,
+  origen: true,
   activo: true,
 } satisfies Prisma.PacienteSelect;
 const fields = {
   ...summary,
   fecha_nacimiento: true,
   observaciones: true,
-  origen: true,
   acepta_recordatorios: true,
   consentimiento_en: true,
   creado_en: true,

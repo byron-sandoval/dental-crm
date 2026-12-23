@@ -179,6 +179,7 @@ describe('Patients', () => {
           apellidos: true,
           telefono: true,
           correo: true,
+          origen: true,
           activo: true,
         },
       }),
