@@ -47,6 +47,7 @@ export function WeeklyHours({
     );
   const visible = rows.filter((s) => s.activo === active);
   const missing = individual && !doctor;
+  const createLabel = individual ? "Asignar turno" : "Agregar turno";
   function tab(personal: boolean) {
     setIndividual(personal);
     setActive(true);
@@ -65,15 +66,6 @@ export function WeeklyHours({
             Turnos semanales en la hora local de la clínica · {zone}
           </p>
         </div>
-        {can("create") && !missing && active && (
-          <button
-            className="primary"
-            onClick={() => edit({ operation: "create", day: 1 })}
-          >
-            <Plus size={17} />
-            Nuevo turno
-          </button>
-        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {clinic && (
@@ -243,11 +235,11 @@ export function WeeklyHours({
                   {active && can("create") && (
                     <button
                       className="control justify-self-start text-brand"
-                      aria-label={"Agregar turno para " + name}
+                      aria-label={createLabel + " para " + name}
                       onClick={() => edit({ operation: "create", day })}
                     >
                       <Plus size={15} />
-                      Agregar turno
+                      {createLabel}
                     </button>
                   )}
                 </article>
@@ -261,6 +253,7 @@ export function WeeklyHours({
       )}
       {editor && (
         <ShiftModal
+          createLabel={createLabel}
           editor={editor}
           name={doctor?.name ?? "Horario general de la clínica"}
           doctor={doctor?.id ?? null}

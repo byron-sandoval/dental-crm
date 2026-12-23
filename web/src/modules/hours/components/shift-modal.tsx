@@ -13,12 +13,12 @@ export type Editor =
   | { operation: "create"; day: number }
   | { operation: Exclude<Operation, "create">; shift: Shift };
 const titles = {
-  create: "Nuevo turno",
   update: "Editar turno",
   disable: "Desactivar turno",
   restore: "Reactivar turno",
 };
 export function ShiftModal({
+  createLabel,
   editor,
   doctor,
   name,
@@ -28,6 +28,7 @@ export function ShiftModal({
   close,
 }: {
   editor: Editor;
+  createLabel: string;
   doctor: string | null;
   name: string;
   rows: Shift[];
@@ -68,7 +69,10 @@ export function ShiftModal({
     if (!busy) close();
   }
   return (
-    <Modal title={titles[operation]} close={cancel}>
+    <Modal
+      title={operation === "create" ? createLabel : titles[operation]}
+      close={cancel}
+    >
       <form
         className="grid gap-4"
         onSubmit={(e) => {
