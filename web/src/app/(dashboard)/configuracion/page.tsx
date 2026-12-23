@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ApiError } from "@/lib/api";
@@ -40,13 +41,7 @@ async function Settings() {
 }
 export default function Page() {
   return (
-    <Suspense
-      fallback={
-        <p role="status" className="empty">
-          Cargando configuración…
-        </p>
-      }
-    >
+    <Suspense fallback={<PageSpinner label="Cargando configuración…" />}>
       <Settings />
     </Suspense>
   );

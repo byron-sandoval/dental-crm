@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ApiError, session } from "@/lib/api";
@@ -55,13 +56,7 @@ export default function Page({
   searchParams: Promise<Query>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <p className="empty" role="status">
-          Cargando servicios…
-        </p>
-      }
-    >
+    <Suspense fallback={<PageSpinner label="Cargando servicios…" />}>
       <Services params={searchParams} />
     </Suspense>
   );

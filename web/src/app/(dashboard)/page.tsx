@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { loadDashboard, type Query } from "@/modules/dashboard/queries";
@@ -45,16 +46,7 @@ export default function Home({
   searchParams: Promise<Query>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <p
-          role="status"
-          className="grid min-h-dvh place-items-center text-sm text-slate-500"
-        >
-          Cargando panel…
-        </p>
-      }
-    >
+    <Suspense fallback={<PageSpinner label="Cargando panel…" />}>
       <Panel searchParams={searchParams} />
     </Suspense>
   );
