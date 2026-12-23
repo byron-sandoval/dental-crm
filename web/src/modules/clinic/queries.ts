@@ -2,26 +2,6 @@ import "server-only";
 import { api } from "@/lib/api";
 import type { Page } from "@/types/common";
 
-export async function listHours() {
-  const days = [
-    "",
-    "Lunes",
-    "Martes",
-    "Miércoles",
-    "Jueves",
-    "Viernes",
-    "Sábado",
-    "Domingo",
-  ];
-  const rows =
-    await api<{ dia_semana: number; hora_inicio: string; hora_fin: string }[]>(
-      "/clinic-hours",
-    );
-  return rows.map((s) => ({
-    name: days[s.dia_semana],
-    detail: s.hora_inicio + " – " + s.hora_fin,
-  }));
-}
 export async function listExceptions(zone: string) {
   const [exceptions, blocks] = await Promise.all([
     api<Page<{ fecha: string; motivo: string }>>(

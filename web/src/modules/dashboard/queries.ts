@@ -15,9 +15,9 @@ export type Query = Record<string, string | string[] | undefined>;
 export async function loadDashboard(query: Query, settings = false) {
   const { permissions } = await session();
   const has = (p: string) => permissions.includes(p);
-  const user = await api<Person & { correo: string; telefono: string | null }>(
-    "/users/me",
-  );
+  const user = await api<
+    Person & { id: string; correo: string; telefono: string | null }
+  >("/users/me");
   const clinic = await api<Clinic>("/clinic");
   const zone = clinic.zona_horaria;
   const now = new TZDate(new Date(), zone);
@@ -60,7 +60,7 @@ export async function loadDashboard(query: Query, settings = false) {
     await Promise.all([
       summary(days),
       settings || range === days ? null : summary(range),
-      has("read:dentists") ? api<Page<Dentist>>("/dentists?limit=100") : null,
+      has("read:dentists") ? loadDoctors() : null,
       !settings && has("read:services")
         ? api<Page<Treatment & { id: string }>>("/services?limit=100")
         : null,
@@ -77,6 +77,7 @@ export async function loadDashboard(query: Query, settings = false) {
   const doctors =
     dentists?.data.map((doc) => ({
       id: doc.id,
+      own: doc.usuario_id === user.id,
       name: fullName(doc.usuario),
       specialty: doc.especialidad,
       available: doc.activo && doc.acepta_citas && doc.usuario.activo,
@@ -138,3 +139,13 @@ export async function loadDashboard(query: Query, settings = false) {
   };
 }
 export type DashboardData = Awaited<ReturnType<typeof loadDashboard>>;
+
+async function loadDoctors() {
+  const result = await api<Page<Dentist>>("/dentists?limit=100");
+  for (let page = 2; result.data.length < result.total; page++) {
+    const next = await api<Page<Dentist>>("/dentists?limit=100&page=" + page);
+    if (!next.data.length) break;
+    result.data.push(...next.data);
+  }
+  return result;
+}

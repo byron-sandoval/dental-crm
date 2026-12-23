@@ -62,6 +62,7 @@ export function Dashboard({
     }
     if (!chatId && title === "Servicios") return router.push("/servicios");
     if (!chatId && title === "Odontólogos") return router.push("/odontologos");
+    if (!chatId && title === "Horarios") return router.push("/horarios");
     if (settings && !chatId && ["Dashboard", "Agenda", "Citas"].includes(title))
       return router.push(title === "Dashboard" ? "/" : "/#agenda");
     if (title === "Dashboard") window.scrollTo({ top: 0 });

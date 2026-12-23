@@ -3,7 +3,7 @@ import { auth0 } from "./lib/auth0";
 
 export async function proxy(request: NextRequest) {
   if (
-    ["/", "/configuracion", "/servicios", "/odontologos"].includes(
+    ["/", "/configuracion", "/servicios", "/odontologos", "/horarios"].includes(
       request.nextUrl.pathname,
     ) &&
     !(await auth0.getSession(request))

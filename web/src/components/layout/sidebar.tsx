@@ -112,8 +112,11 @@ export function Sidebar({
         aria-label="Principal"
       >
         {groups.map(([title, items]) => {
-          const visible = items.filter(([, , permission]) =>
-            data.permissions.includes(permission),
+          const visible = items.filter(
+            ([, , permission]) =>
+              data.permissions.includes(permission) ||
+              (permission === "read:clinic-hours" &&
+                data.permissions.includes("read:dentist-hours")),
           );
           return (
             visible.length > 0 && (
