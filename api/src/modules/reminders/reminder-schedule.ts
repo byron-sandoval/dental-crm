@@ -13,9 +13,14 @@ export function reminderSchedule(zone: string) {
     };
     return new Date(wall - offset(wall - offset(wall)));
   }
-  return (start: Date) => {
+  return (start: Date, confirmedAt: Date | null) => {
     const { date } = local(start);
-    return at(+date - 24 * hour, 9);
+    const previousDay = +date - 24 * hour;
+    const morning = at(previousDay, 9);
+    // El horario depende de la confirmación, no de cuándo se ejecuta la cola.
+    if (!confirmedAt || confirmedAt <= morning) return morning;
+    const evening = at(previousDay, 18);
+    return confirmedAt <= evening ? evening : null;
   };
 }
 

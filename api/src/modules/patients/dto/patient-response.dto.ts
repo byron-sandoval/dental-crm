@@ -17,6 +17,9 @@ export class PatientSummaryDto {
   @ApiProperty({ type: String, format: 'email', nullable: true })
   correo!: string | null;
 
+  @ApiProperty({ enum: Origen })
+  origen!: Origen;
+
   @ApiProperty()
   activo!: boolean;
 }
@@ -27,9 +30,6 @@ export class PatientResponseDto extends PatientSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   observaciones!: string | null;
-
-  @ApiProperty({ enum: Origen })
-  origen!: Origen;
 
   @ApiProperty()
   acepta_recordatorios!: boolean;

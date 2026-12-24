@@ -9,6 +9,8 @@ describe('Recordatorios de citas', () => {
   const start = new Date('2027-01-20T14:00:00Z');
   const now = new Date('2027-01-19T15:00:00Z');
   const early = new Date('2027-01-18T15:00:00Z');
+  const eleven = new Date('2027-01-19T17:00:00Z');
+  const evening = new Date('2027-01-20T00:00:00Z');
   const recordatorio = {
     findUnique: jest.fn(),
     updateMany: jest.fn(),
@@ -21,7 +23,11 @@ describe('Recordatorios de citas', () => {
     estado: 'PENDIENTE',
     tipo: 'DIA_ANTERIOR',
     programado_para: now,
-    cita: { fecha_inicio: start, paciente: { telefono: '+50588887777' } },
+    cita: {
+      fecha_inicio: start,
+      confirmada_en: early,
+      paciente: { telefono: '+50588887777' },
+    },
   };
   let service: RemindersService;
   beforeEach(async () => {
@@ -49,14 +55,32 @@ describe('Recordatorios de citas', () => {
     recordatorio.updateMany.mockResolvedValue({ count: 1 });
   });
   it('programa a las 9 del día anterior para citas de mañana y tarde', () => {
-    expect(schedule(start)).toEqual(now);
-    expect(schedule(new Date('2027-01-20T19:30:00Z'))).toEqual(now);
+    expect(schedule(start, now)).toEqual(now);
+    expect(schedule(new Date('2027-01-20T19:30:00Z'), early)).toEqual(now);
+  });
+  it('usa las 18 solo para confirmaciones tardías del día anterior', () => {
+    expect(schedule(start, eleven)).toEqual(evening);
+    expect(schedule(start, evening)).toEqual(evening);
+    expect(schedule(start, new Date(+evening + minute))).toBeNull();
+    expect(schedule(start, new Date(+start - 60 * minute))).toBeNull();
+  });
+  it('envía a las 18 para una cita de mañana a las 8 confirmada a las 11', async () => {
+    await service.send('morning', evening);
+    expect(whatsapp.sendReminder).not.toHaveBeenCalled();
+    recordatorio.findUnique.mockResolvedValueOnce({
+      ...pending,
+      programado_para: evening,
+      cita: { ...pending.cita, confirmada_en: eleven },
+    });
+    await service.send('late', evening);
+    expect(whatsapp.sendReminder).toHaveBeenCalledTimes(1);
   });
   it('respeta el cambio de hora local entre el aviso y la cita', () => {
     const plan = reminderSchedule('America/New_York')(
       new Date('2027-03-14T16:00:00Z'),
+      early,
     );
-    expect(plan.toISOString()).toBe('2027-03-13T14:00:00.000Z');
+    expect(plan?.toISOString()).toBe('2027-03-13T14:00:00.000Z');
   });
   it('planifica solo avisos posteriores a la confirmación sin repetir anteriores', async () => {
     const visit = {
@@ -79,6 +103,10 @@ describe('Recordatorios de citas', () => {
           tipo: 'DIA_ANTERIOR',
           bullmq_job_id: 'c-DIA_ANTERIOR',
           programado_para: now,
+        }),
+        expect.objectContaining({
+          bullmq_job_id: 'late-DIA_ANTERIOR',
+          programado_para: evening,
         }),
       ],
     });
