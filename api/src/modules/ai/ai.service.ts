@@ -43,6 +43,12 @@ import type {
   PreviewResponseDto,
 } from './dto/ai.dto';
 
+// Compatibilidad con el saludo original guardado antes de usar variables.
+function welcomeTemplate(text: string) {
+  if (text.includes('{{nombre_asistente}}')) return text;
+  return text.replace(/\b(soy[ \t]+)Dalia\b/i, '$1{{nombre_asistente}}');
+}
+
 export type AssistantReply = PreviewResponseDto & {
   selection?: Selection;
   menu?: BookingMenu;
@@ -59,7 +65,10 @@ export class AiService {
     const settings = await this.repo.config();
     if (!settings)
       throw new NotFoundException('El asistente todavía no está configurado.');
-    return settings;
+    return {
+      ...settings,
+      mensaje_bienvenida: welcomeTemplate(settings.mensaje_bienvenida),
+    };
   }
   replaceConfig(data: AiConfigDto) {
     return this.repo.replaceConfig(data);
@@ -316,7 +325,13 @@ export class AiService {
             context?.nombre,
           );
     if (action === 'recepcion') return transfer();
-    if (action === 'bienvenida') return say(settings.mensaje_bienvenida);
+    if (action === 'bienvenida')
+      return say(
+        welcomeTemplate(settings.mensaje_bienvenida).replaceAll(
+          '{{nombre_asistente}}',
+          () => settings.nombre_asistente,
+        ),
+      );
     if (typeof action === 'number')
       return say(active[action]?.respuesta ?? settings.mensaje_sin_respuesta);
     if (!action || typeof action !== 'object') return unknown();
