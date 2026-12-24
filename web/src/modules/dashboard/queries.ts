@@ -2,6 +2,7 @@ import "server-only";
 import { TZDate } from "@date-fns/tz";
 import { z } from "zod";
 import { api, session } from "@/lib/api";
+import { assistantSettings } from "@/modules/ai/queries";
 import type { Page, Person } from "@/types/common";
 import { fullName } from "@/lib/names";
 import { states, type Visit } from "@/modules/appointments/types";
@@ -70,9 +71,7 @@ export async function loadDashboard(query: Query, settings = false) {
       !settings && has("read:conversations")
         ? api<Page<Chat>>("/conversations?limit=4")
         : null,
-      has("read:ai")
-        ? api<{ activo: boolean }>("/ai/config").catch(() => null)
-        : null,
+      has("read:ai") ? assistantSettings().catch(() => null) : null,
     ]);
   const doctors =
     dentists?.data.map((doc) => ({

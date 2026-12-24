@@ -159,12 +159,12 @@ export function Agenda({
       {side && (
         <div className="grid gap-4">
           {data.permissions.includes("read:ai") && (
-            <article id="dalia" className="card scroll-mt-20 p-5">
+            <article id="asistente" className="card scroll-mt-20 p-5">
               <div className="flex items-center gap-2">
                 <Bot size={20} className="text-brand" />
-                <h3 className="title">Asistente virtual Dalia</h3>
+                <h3 className="title">Asistente virtual</h3>
                 <button
-                  onClick={() => select("Asistente virtual Dalia")}
+                  onClick={() => select("Asistente virtual")}
                   className="control ml-auto"
                 >
                   {data.ai === null
@@ -211,7 +211,7 @@ export function Agenda({
                           : c.status === "PENDIENTE_HUMANO"
                             ? "Espera recepción"
                             : c.mode === "IA"
-                              ? "Dalia"
+                              ? "IA"
                               : "Recepción"}
                       </span>
                     </span>

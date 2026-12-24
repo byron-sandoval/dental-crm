@@ -42,7 +42,7 @@ const groups = [
     "Comunicación",
     [
       ["Conversaciones de WhatsApp", MessageSquare, "read:conversations"],
-      ["Asistente virtual Dalia", Bot, "read:ai"],
+      ["Asistente virtual", Bot, "read:ai"],
       ["Recordatorios", BellRing, "read:dashboard"],
     ],
   ],

@@ -403,6 +403,38 @@ describe('Asistente de IA', () => {
     ).toBe(true);
     expect(http).not.toHaveBeenCalled();
   });
+  it.each([
+    [
+      '¡Hola! 👋 Soy Dalia, tu asistente virtual.\n\n¿En qué puedo ayudarte hoy?',
+      '¡Hola! 👋 Soy Laura, tu asistente virtual.\n\n¿En qué puedo ayudarte hoy?',
+    ],
+    ['Soy {{nombre_asistente}}.', 'Soy Laura.'],
+    ['Hola desde Clínica Dalia', 'Hola desde Clínica Dalia'],
+  ])('personaliza la bienvenida de WhatsApp: %s', async (text, expected) => {
+    respond({ functionCall: { name: 'bienvenida', args: {} } });
+    const reply = await ai.answer(
+      'Hola',
+      '',
+      {
+        ...settings,
+        disponible_24h: true,
+        nombre_asistente: 'Laura',
+        mensaje_bienvenida: text,
+      },
+      { paciente_id: null },
+    );
+    expect(reply.respuesta).toBe(expected);
+  });
+  it('muestra el saludo anterior como plantilla sin reescribir la ficha', async () => {
+    db.configuracionIA.findFirst.mockResolvedValueOnce({
+      ...settings,
+      mensaje_bienvenida: 'Soy Dalia, tu asistente virtual.',
+    });
+    expect((await ai.config()).mensaje_bienvenida).toBe(
+      'Soy {{nombre_asistente}}, tu asistente virtual.',
+    );
+    expect(db.configuracionIA.updateManyAndReturn).not.toHaveBeenCalled();
+  });
   it('no envía el texto original de WhatsApp ni el historial a Gemini', async () => {
     respond({ functionCall: { name: 'bienvenida', args: {} } });
     await ai.answer(
