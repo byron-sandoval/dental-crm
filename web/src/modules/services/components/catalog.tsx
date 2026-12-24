@@ -185,7 +185,7 @@ export function Catalog({
                 {!s.activo
                   ? "Inactivo"
                   : s.permite_reserva_ia
-                    ? "Reserva con Dalia"
+                    ? "Reserva con IA"
                     : "Reserva manual"}
               </span>
               <div className="flex gap-2 empty:hidden">
@@ -391,7 +391,7 @@ function ServiceModal({
                 name="permite_reserva_ia"
                 defaultChecked={s?.permite_reserva_ia}
               />
-              Permitir reservas con Dalia
+              Permitir reservas con IA
             </label>
           </fieldset>
         )}

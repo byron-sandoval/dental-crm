@@ -17,7 +17,7 @@ export const auth0 = new Auth0Client({
       "read:clinic-hours read:schedule-exceptions read:dentist-blocks read:all-dentist-blocks",
       "create:schedule-exceptions update:schedule-exceptions delete:schedule-exceptions",
       "create:dentist-blocks update:dentist-blocks delete:dentist-blocks",
-      "read:users read:conversations read:ai update:ai",
+      "read:users read:conversations update:conversations read:ai update:ai",
     ].join(" "),
   },
   enableAccessTokenEndpoint: false,

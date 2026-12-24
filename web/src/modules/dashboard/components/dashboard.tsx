@@ -8,7 +8,6 @@ import type { Controls } from "@/modules/dashboard/types";
 import type { DashboardData } from "@/modules/dashboard/queries";
 import { CalendarDays } from "lucide-react";
 import { confirmVisit } from "@/modules/appointments/actions";
-import { toggleAssistant } from "@/modules/ai/actions";
 import { Header } from "@/components/layout/header";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Agenda } from "./agenda";
@@ -64,6 +63,8 @@ export function Dashboard({
     if (!chatId && title === "Odontólogos") return router.push("/odontologos");
     if (!chatId && title === "Horarios") return router.push("/horarios");
     if (!chatId && title === "Pacientes") return router.push("/pacientes");
+    if (!chatId && title === "Asistente virtual")
+      return router.push("/asistente");
     if (!chatId && title === "Excepciones y bloqueos")
       return router.push("/excepciones");
     if (settings && !chatId && ["Dashboard", "Agenda", "Citas"].includes(title))
@@ -153,32 +154,6 @@ export function Dashboard({
             Los recordatorios de citas se envían por WhatsApp. Consultá el
             historial de cada conversación para revisar los mensajes enviados.
           </p>
-        );
-      case "Asistente virtual Dalia":
-        return (
-          <>
-            <p>
-              {data.ai === null
-                ? "No pudimos consultar el estado de Dalia."
-                : data.ai
-                  ? "Dalia está activa."
-                  : "Dalia está desactivada."}
-            </p>
-            {data.ai !== null && data.permissions.includes("update:ai") && (
-              <button
-                className="control mt-5"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => toggleAssistant(!data.ai),
-                    "Configuración actualizada.",
-                  )
-                }
-              >
-                {data.ai ? "Desactivar" : "Activar"} para toda la clínica
-              </button>
-            )}
-          </>
         );
       default:
         return <Directory section={title} />;
