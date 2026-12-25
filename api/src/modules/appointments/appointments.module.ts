@@ -1,3 +1,4 @@
+import { ChatBookingService } from './chat-booking.service';
 import { DeliveryModule } from '../whatsapp/delivery.module';
 import { ConfirmationService } from './confirmation.service';
 import { Module } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { AppointmentSlotsService } from './appointment-slots.service';
   imports: [PrismaModule, DeliveryModule],
   controllers: [AppointmentsController],
   providers: [
+    ChatBookingService,
     ConfirmationService,
     AppointmentsRepository,
     AvailabilityService,

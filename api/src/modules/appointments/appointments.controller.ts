@@ -1,3 +1,4 @@
+import { ChatBookingService, ChatBookingDto } from './chat-booking.service';
 import {
   Body,
   Controller,
@@ -55,7 +56,10 @@ type UserRequest = { user: AuthenticatedUser };
 })
 @Controller('appointments')
 export class AppointmentsController {
-  constructor(private readonly appointments: AppointmentsService) {}
+  constructor(
+    private readonly appointments: AppointmentsService,
+    private readonly bookings: ChatBookingService,
+  ) {}
 
   @Get()
   @Permissions(['read:appointments'])
@@ -79,6 +83,22 @@ export class AppointmentsController {
   @ApiOkResponse({ type: AvailabilityResponseDto })
   check(@Req() req: UserRequest, @Query() query: AvailabilityDto) {
     return this.appointments.check(query, req.user);
+  }
+
+  @Get('from-chat/:id')
+  @Permissions([
+    'read:conversations',
+    'update:conversations',
+    'read:patients',
+    'create:appointments',
+  ])
+  @ApiOperation({
+    summary:
+      'Consultar la solicitud de WhatsApp y su disponibilidad sin reservar',
+  })
+  @ApiOkResponse({ type: ChatBookingDto })
+  fromChat(@Req() req: UserRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bookings.suggest(id, req.user);
   }
 
   @Get(':id')

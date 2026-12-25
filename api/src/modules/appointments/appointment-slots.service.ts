@@ -62,8 +62,16 @@ export class AppointmentSlotsService {
     date: string,
     patientId?: string,
     tx: Prisma.TransactionClient = this.db,
+    owner?: string,
   ): Promise<Slots> {
-    const schedule = await this.schedule(serviceId, date, patientId, tx, 0);
+    const schedule = await this.schedule(
+      serviceId,
+      date,
+      patientId,
+      tx,
+      0,
+      owner,
+    );
     return typeof schedule === 'string'
       ? new Map()
       : schedule.forDay(schedule.first);
@@ -106,6 +114,7 @@ export class AppointmentSlotsService {
     patientId: string | undefined,
     tx: Prisma.TransactionClient,
     horizon: number,
+    owner?: string,
   ) {
     const clinic = await this.repo.clinic(tx);
     if (!clinic) return 'invalid' as const;
@@ -129,6 +138,7 @@ export class AppointmentSlotsService {
         servicio: { activo: true },
         odontologo: {
           activo: true,
+          ...(owner ? { usuario_id: owner } : {}),
           acepta_citas: true,
           usuario: { activo: true },
         },

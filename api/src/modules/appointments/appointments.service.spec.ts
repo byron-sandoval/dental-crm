@@ -130,7 +130,7 @@ describe('Appointments', () => {
     jest.useRealTimers();
   });
 
-  it('documents all eight operations and protects them with permissions', async () => {
+  it('documents appointment operations and protects them with permissions', async () => {
     jest.useRealTimers();
     const nest = (await setup()).createNestApplication();
     try {
@@ -141,7 +141,12 @@ describe('Appointments', () => {
         get: expect.anything(),
         post: expect.anything(),
       });
-      for (const suffix of ['/availability', '/{id}', '/{id}/history'])
+      for (const suffix of [
+        '/availability',
+        '/from-chat/{id}',
+        '/{id}',
+        '/{id}/history',
+      ])
         expect(paths[root + suffix].get).toBeDefined();
       for (const suffix of ['cancel', 'reschedule', 'status'])
         expect(paths[root + '/{id}/' + suffix].patch).toBeDefined();
