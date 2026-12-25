@@ -1,3 +1,4 @@
+import { ConfirmationService } from './confirmation.service';
 import {
   BadRequestException,
   ConflictException,
@@ -47,6 +48,7 @@ const transitions: Record<EstadoCita, EstadoCita[]> = {
 export class AppointmentsService {
   constructor(
     private readonly repo: AppointmentsRepository,
+    private readonly confirmation: ConfirmationService,
     private readonly availability: AvailabilityService,
   ) {}
 
@@ -126,8 +128,12 @@ export class AppointmentsService {
     });
   }
 
-  status(id: string, input: AppointmentStatusDto, user: AuthenticatedUser) {
-    return this.write(async (tx) => {
+  async status(
+    id: string,
+    input: AppointmentStatusDto,
+    user: AuthenticatedUser,
+  ) {
+    const visit = await this.write(async (tx) => {
       const current = await this.get(id, user, tx);
       const next = input.estado;
       this.validateTransition(current, next);
@@ -165,8 +171,10 @@ export class AppointmentsService {
         await this.repo.cancelReminders(tx, id);
       return updated;
     });
+    if (visit.estado === 'CONFIRMADA' && visit.origen === 'WHATSAPP')
+      void this.confirmation.notify(visit);
+    return visit;
   }
-
   cancel(id: string, motivo: string, user: AuthenticatedUser) {
     return this.write(async (tx) => {
       const current = await this.get(id, user, tx);

@@ -109,7 +109,7 @@ export class ConversationsRepository {
     if (!localId && !metaId) return;
     await this.db.mensaje.updateMany({
       where: {
-        remitente: { in: ['USUARIO', 'IA'] },
+        remitente: { in: ['USUARIO', 'IA', 'SISTEMA'] },
         estado: { in: previous },
         OR: [
           ...(metaId ? [{ whatsapp_message_id: metaId }] : []),

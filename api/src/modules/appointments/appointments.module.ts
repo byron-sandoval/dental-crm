@@ -1,3 +1,5 @@
+import { DeliveryModule } from '../whatsapp/delivery.module';
+import { ConfirmationService } from './confirmation.service';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../database/prisma.module';
 import { AppointmentsController } from './appointments.controller';
@@ -7,9 +9,10 @@ import { AvailabilityService } from './availability.service';
 import { AppointmentSlotsService } from './appointment-slots.service';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, DeliveryModule],
   controllers: [AppointmentsController],
   providers: [
+    ConfirmationService,
     AppointmentsRepository,
     AvailabilityService,
     AppointmentsService,
