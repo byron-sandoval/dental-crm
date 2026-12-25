@@ -12,6 +12,7 @@ export async function proxy(request: NextRequest) {
       "/excepciones",
       "/pacientes",
       "/citas",
+      "/conversaciones",
       "/asistente",
     ].includes(request.nextUrl.pathname) &&
     !(await auth0.getSession(request))

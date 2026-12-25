@@ -41,7 +41,6 @@ async function Content() {
         enabled={settings.activo}
         initial={preferences.parse(settings)}
         permissions={data.permissions}
-        zone={data.clinic.zone}
       />
     </Dashboard>
   );

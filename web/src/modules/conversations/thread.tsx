@@ -1,0 +1,395 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  Send,
+  UserRound,
+  Pause,
+  Play,
+  CheckCheck,
+} from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { searchPatients } from "../patients/actions";
+import { fullName } from "@/lib/names";
+import { changeChat, readThread } from "./actions";
+import {
+  messageLimit,
+  reply,
+  status,
+  type Viewer,
+  type Operation,
+} from "./types";
+import { useRefresh } from "./use-refresh";
+
+const senders = {
+  IA: "Asistente",
+  CONTACTO: "Paciente",
+  USUARIO: "Recepción",
+  SISTEMA: "Sistema",
+};
+const delivery: Record<string, string> = {
+  PENDIENTE: "Pendiente",
+  ENVIADO: "Enviado",
+  ENTREGADO: "Entregado",
+  LEIDO: "Leído",
+  FALLIDO: "Falló el envío",
+};
+export function Thread({
+  id,
+  userId,
+  permissions,
+  zone,
+  enabled,
+  revision,
+  refresh,
+  back,
+}: Viewer & {
+  id: string;
+  revision: number;
+  refresh: () => void;
+  back: () => void;
+}) {
+  const [page, go] = useState(1);
+  const load = useCallback(() => readThread(id, page), [id, page]);
+  const result = useRefresh(load, revision);
+  const data = result?.data;
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [confirm, ask] = useState<"close" | "link" | "unlink">();
+  const [candidate, found] = useState<{ id: string; name: string } | null>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isSubmitting },
+  } = useForm({
+    resolver: zodResolver(reply),
+    defaultValues: { contenido: "" },
+  });
+  const log = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const last = data?.messages.at(-1)?.id;
+  useEffect(() => {
+    const node = log.current;
+    if (node && atBottom.current) node.scrollTop = node.scrollHeight;
+  }, [last]);
+  const turn = (to: number) => {
+    atBottom.current = true;
+    go(to);
+  };
+  async function run(input: Operation) {
+    if (busy) return;
+    wait(true);
+    warn("");
+    const issue = await changeChat(id, input).catch(
+      () => "Revisá el historial antes de reintentar.",
+    );
+    if (issue) warn(issue);
+    else if (input.action === "messages") {
+      reset();
+      turn(1);
+    }
+    ask(undefined);
+    refresh();
+    wait(false);
+  }
+  if (!data)
+    return (
+      <div className="p-5">
+        <button className="control" onClick={back}>
+          Volver
+        </button>
+        <p className="empty">
+          {result?.failed
+            ? "No se pudo abrir el chat. Intentá actualizar."
+            : "Cargando mensajes…"}
+        </p>
+      </div>
+    );
+  const { chat, messages, total, now } = data;
+  const closed = chat.estado === "CERRADA";
+  const mine = chat.usuario_asignado_id === userId;
+  const other = !!chat.usuario_asignado_id && !mine;
+  const editable =
+    !closed && !other && permissions.includes("update:conversations");
+  const recent =
+    chat.ultimo_mensaje_cliente_en &&
+    now - Date.parse(chat.ultimo_mensaje_cliente_en) < 86400000;
+  const human = chat.modo === "HUMANO" && mine;
+  const locked = busy || !!result?.failed;
+  const stamp = (s: string) =>
+    new Date(s).toLocaleString("es-NI", {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone,
+    });
+  async function match(phone: string) {
+    wait(true);
+    warn("");
+    found(undefined);
+    try {
+      const digits = phone.replace(/^\+/, "");
+      const patients = await searchPatients(digits, 1, true);
+      const patient = patients.data.find(
+        (p) => p.telefono.replace(/^\+/, "") === digits,
+      );
+      found(patient ? { id: patient.id, name: fullName(patient) } : null);
+      ask("link");
+    } catch {
+      warn("No pudimos consultar los pacientes.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="flex min-h-0 min-w-0 flex-col">
+      <header className="space-y-3 border-b border-line p-3">
+        <div className="flex items-center gap-2">
+          <button
+            className="icon md:hidden"
+            aria-label="Volver a conversaciones"
+            onClick={back}
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-semibold">
+              {chat.nombre_contacto || "Contacto"}
+            </h2>
+            <p className="text-xs text-muted">
+              {chat.telefono} ·{" "}
+              {chat.paciente_id ? "Paciente vinculado" : "Sin vincular"}
+            </p>
+          </div>
+          <span className="rounded-full bg-tint px-3 py-1 text-xs font-medium text-brand">
+            {status(chat)}
+          </span>
+        </div>
+        {other && !closed && (
+          <p className="subtitle">Otra persona está atendiendo este chat.</p>
+        )}
+        {enabled === false && !closed && (
+          <p className="subtitle">
+            El asistente está desactivado para la clínica.
+          </p>
+        )}
+        {!closed && !other && (
+          <fieldset disabled={locked} className="flex flex-wrap gap-2">
+            {editable && !human && (
+              <button
+                className="primary"
+                onClick={() => run({ action: "take" })}
+              >
+                <UserRound size={15} />
+                Atender
+              </button>
+            )}
+            {editable && chat.modo === "IA" && (
+              <button
+                className="control"
+                onClick={() => run({ action: "handoff" })}
+              >
+                <Pause size={14} />
+                Pausar IA
+              </button>
+            )}
+            {editable && chat.modo !== "IA" && enabled !== false && (
+              <button
+                className="control"
+                onClick={() => run({ action: "resume" })}
+              >
+                <Play size={14} />
+                Reanudar IA
+              </button>
+            )}
+            {editable && permissions.includes("read:patients") && (
+              <button
+                className="control"
+                onClick={() =>
+                  chat.paciente_id ? ask("unlink") : match(chat.telefono)
+                }
+              >
+                {chat.paciente_id ? "Desvincular" : "Vincular paciente"}
+              </button>
+            )}
+            {permissions.includes("close:conversations") && (
+              <button className="control" onClick={() => ask("close")}>
+                <CheckCheck size={16} />
+                Cerrar chat
+              </button>
+            )}
+          </fieldset>
+        )}
+      </header>
+      {total > messageLimit || page > 1 ? (
+        <div className="flex justify-center gap-4 py-2 text-xs text-brand">
+          <button
+            disabled={page * messageLimit >= total}
+            onClick={() => turn(page + 1)}
+          >
+            Anteriores
+          </button>
+          <button disabled={page === 1} onClick={() => turn(page - 1)}>
+            Más recientes
+          </button>
+        </div>
+      ) : null}
+      <div
+        ref={log}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current =
+            el.scrollHeight - el.clientHeight - el.scrollTop < 70;
+        }}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-canvas p-4"
+        aria-label="Historial de mensajes"
+      >
+        {!messages.length && <p className="empty">Sin mensajes.</p>}
+        {messages.map((m) => {
+          const incoming = m.remitente === "CONTACTO";
+          return (
+            <div
+              key={m.id}
+              className={
+                "w-fit max-w-[88%] rounded-2xl border border-line px-4 py-2 text-sm md:max-w-[76%] " +
+                (incoming
+                  ? "rounded-tl-sm bg-paper"
+                  : "ml-auto rounded-tr-sm bg-tint")
+              }
+            >
+              <p className="mb-1 text-xs font-semibold text-muted">
+                {senders[m.remitente]}
+              </p>
+              <p className="wrap-anywhere whitespace-pre-wrap">{m.contenido}</p>
+              <p
+                className={
+                  "mt-1 text-right text-xs " +
+                  (m.estado === "FALLIDO"
+                    ? "text-red-600 dark:text-red-300"
+                    : "text-muted")
+                }
+              >
+                {stamp(m.fecha_mensaje)}
+                {!incoming && " · " + (delivery[m.estado] ?? m.estado)}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <footer className="border-t border-line p-3 text-sm">
+        {(error || result?.failed) && (
+          <p role="alert" className="mb-2 text-red-600 dark:text-red-300">
+            {error || "No se pudo actualizar el chat. Verificá la conexión."}
+          </p>
+        )}
+        {closed ? (
+          "Conversación cerrada."
+        ) : other ? (
+          "Solo lectura."
+        ) : !human ? (
+          editable ? (
+            "Seleccioná Atender para responder por WhatsApp."
+          ) : (
+            "Solo lectura."
+          )
+        ) : !permissions.includes("send:messages") ? (
+          "Tu cuenta no tiene permiso para enviar mensajes."
+        ) : !recent ? (
+          "Para responder, necesitás un mensaje del contacto en las últimas 24 horas."
+        ) : page !== 1 ? (
+          <button className="control" onClick={() => turn(1)}>
+            Volver a los últimos mensajes para responder
+          </button>
+        ) : (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(event) =>
+              void handleSubmit(
+                ({ contenido }) => run({ action: "messages", contenido }),
+                () => warn("Escribí un mensaje."),
+              )(event)
+            }
+          >
+            <textarea
+              className="field min-w-0 flex-1 resize-none"
+              rows={2}
+              readOnly={busy}
+              aria-label="Mensaje"
+              placeholder="Escribí un mensaje…"
+              maxLength={4096}
+              required
+              {...register("contenido")}
+            />
+            <button
+              className="primary"
+              aria-label="Enviar por WhatsApp"
+              disabled={locked || isSubmitting}
+            >
+              <Send size={16} />
+              <span className="hidden lg:inline">Enviar</span>
+            </button>
+          </form>
+        )}
+      </footer>
+      {confirm && (
+        <Modal
+          title={
+            confirm === "close"
+              ? "Cerrar conversación"
+              : confirm === "link"
+                ? "Vincular paciente"
+                : "Desvincular paciente"
+          }
+          close={() => {
+            if (!busy) ask(undefined);
+          }}
+        >
+          <p className="subtitle">
+            {confirm === "close"
+              ? "Se conservará el historial. Si el contacto vuelve a escribir, se abrirá otro chat."
+              : confirm === "unlink"
+                ? "Se quitará el vínculo con la ficha. El paciente seguirá registrado."
+                : candidate
+                  ? "¿Vincular este chat con " +
+                    candidate.name +
+                    " (" +
+                    chat.telefono +
+                    ")?"
+                  : "No encontramos una ficha activa accesible con este teléfono. Revisá Pacientes y registralo con el código de país si corresponde."}
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              className="control"
+              disabled={busy}
+              onClick={() => ask(undefined)}
+            >
+              Volver
+            </button>
+            {(confirm !== "link" || candidate) && (
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    confirm === "close"
+                      ? { action: "close" }
+                      : {
+                          action: "patient",
+                          paciente_id:
+                            confirm === "link" ? candidate!.id : null,
+                        },
+                  )
+                }
+              >
+                Confirmar
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}

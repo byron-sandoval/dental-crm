@@ -1,7 +1,57 @@
+import { z } from "zod";
+export const filters = {
+  todas: "Todas",
+  ia: "IA",
+  pausadas: "Pausadas",
+  recepcion: "En recepción",
+  cerradas: "Cerradas",
+};
+export type Filter = keyof typeof filters;
+export const phone = z
+  .string()
+  .trim()
+  .regex(/^\+?\d{7,15}$/);
+export const reply = z.object({
+  contenido: z.string().trim().min(1).max(4096),
+});
+export const operation = z.discriminatedUnion("action", [
+  z.object({ action: z.enum(["take", "handoff", "resume", "close"]) }),
+  z.object({ action: z.literal("patient"), paciente_id: z.uuid().nullable() }),
+  reply.extend({ action: z.literal("messages") }),
+]);
+export type Operation = z.infer<typeof operation>;
 export type Chat = {
   id: string;
+  telefono: string;
   nombre_contacto: string | null;
-  estado: string;
-  modo: string;
+  estado: "ABIERTA" | "PENDIENTE_HUMANO" | "CERRADA";
+  modo: "IA" | "PAUSADO" | "HUMANO";
   ultimo_mensaje_en: string | null;
+  ultimo_mensaje_cliente_en: string | null;
+  usuario_asignado_id: string | null;
+  paciente_id: string | null;
 };
+export type Message = {
+  id: string;
+  contenido: string;
+  remitente: "CONTACTO" | "IA" | "USUARIO" | "SISTEMA";
+  estado: string;
+  fecha_mensaje: string;
+};
+export type Viewer = {
+  userId: string;
+  zone: string;
+  permissions: string[];
+  enabled: boolean | null;
+};
+export const limit = 25;
+export const messageLimit = 50;
+export function status(c: Chat) {
+  return c.estado === "CERRADA"
+    ? "Cerrada"
+    : c.modo === "IA"
+      ? "IA"
+      : c.modo === "HUMANO"
+        ? "En recepción"
+        : "Pausada";
+}

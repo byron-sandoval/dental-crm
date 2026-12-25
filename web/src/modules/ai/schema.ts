@@ -20,18 +20,3 @@ export const preferences = z.object({
 });
 export type Preferences = z.infer<typeof preferences>;
 export type Settings = Preferences & { activo: boolean };
-export const chatFilter = z.enum(["PENDIENTE_HUMANO", "HUMANO"]);
-export type Filter = z.infer<typeof chatFilter>;
-export const pageSize = 6;
-export type Contact = {
-  id: string;
-  nombre_contacto: string | null;
-  telefono: string;
-  ultimo_mensaje_en: string | null;
-};
-export type ChatMessage = {
-  id: string;
-  contenido: string;
-  remitente: string;
-  estado: string;
-};

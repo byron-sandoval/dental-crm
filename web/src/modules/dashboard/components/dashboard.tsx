@@ -34,7 +34,6 @@ export function Dashboard({
   const [search, filter] = useState("");
   const [panel, setPanel] = useState<{
     title: string;
-    chatId?: string;
     visit?: string;
   }>();
   const [notice, notify] = useState("");
@@ -55,25 +54,29 @@ export function Dashboard({
   };
   const select: Controls["select"] = (title, chatId) => {
     show(false);
-    if (!chatId && title === "Configuración de la clínica") {
+    if (chatId)
+      return router.push("/conversaciones?chat=" + encodeURIComponent(chatId));
+    if (title === "Atención humana")
+      return router.push("/conversaciones?filtro=pausadas");
+    if (title === "Conversaciones de WhatsApp")
+      return router.push("/conversaciones");
+    if (title === "Configuración de la clínica") {
       router.push("/configuracion");
       return;
     }
-    if (!chatId && title === "Servicios") return router.push("/servicios");
-    if (!chatId && title === "Odontólogos") return router.push("/odontologos");
-    if (!chatId && title === "Horarios") return router.push("/horarios");
-    if (!chatId && title === "Citas") return router.push("/citas");
-    if (!chatId && title === "Pacientes") return router.push("/pacientes");
-    if (!chatId && title === "Asistente virtual")
-      return router.push("/asistente");
-    if (!chatId && title === "Excepciones y bloqueos")
-      return router.push("/excepciones");
-    if (settings && !chatId && ["Dashboard", "Agenda"].includes(title))
+    if (title === "Servicios") return router.push("/servicios");
+    if (title === "Odontólogos") return router.push("/odontologos");
+    if (title === "Horarios") return router.push("/horarios");
+    if (title === "Citas") return router.push("/citas");
+    if (title === "Pacientes") return router.push("/pacientes");
+    if (title === "Asistente virtual") return router.push("/asistente");
+    if (title === "Excepciones y bloqueos") return router.push("/excepciones");
+    if (settings && ["Dashboard", "Agenda"].includes(title))
       return router.push(title === "Dashboard" ? "/" : "/#agenda");
     if (title === "Dashboard") window.scrollTo({ top: 0 });
     else if (title === "Agenda")
       document.getElementById("agenda")?.scrollIntoView();
-    else setPanel({ title, chatId });
+    else setPanel({ title });
   };
   const complete = (message: string) => {
     setPanel(undefined);
@@ -107,8 +110,6 @@ export function Dashboard({
         : "Buenas noches";
   const visit = data.rows.find((r) => r.id === panel?.visit);
   function content(title: string) {
-    if (panel?.chatId)
-      return <Directory section={title} chatId={panel.chatId} />;
     switch (title) {
       case "Mi perfil":
         return (
