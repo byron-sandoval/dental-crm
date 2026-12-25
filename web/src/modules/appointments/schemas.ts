@@ -9,3 +9,21 @@ export const booking = z.object({
   origen: z.enum(["TELEFONO", "PRESENCIAL", "WHATSAPP"]),
 });
 export type Booking = z.infer<typeof booking>;
+
+const reason = z.string().trim().min(1).max(500);
+export const changeSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.enum([
+      "CONFIRMADA",
+      "EN_ESPERA",
+      "EN_ATENCION",
+      "COMPLETADA",
+      "AUSENTE",
+    ]),
+  }),
+  z.object({ action: z.literal("cancel"), motivo: reason }),
+  booking
+    .pick({ fecha: true, hora: true })
+    .extend({ action: z.literal("reschedule"), motivo: reason }),
+]);
+export type Change = z.infer<typeof changeSchema>;

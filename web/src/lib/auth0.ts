@@ -11,7 +11,7 @@ export const auth0 = new Auth0Client({
       "create:clinic-hours update:clinic-hours delete:clinic-hours",
       "read:dentist-hours read:all-dentist-hours create:dentist-hours update:dentist-hours delete:dentist-hours",
       "openid profile email read:profile read:clinic update:clinic read:dashboard",
-      "read:appointments read:all-appointments create:appointments update:appointments",
+      "read:appointments read:all-appointments create:appointments update:appointments cancel:appointments reschedule:appointments",
       "read:patients read:all-patients read:dentists read:services read:dentist-services",
       "create:patients update:patients delete:patients",
       "read:clinic-hours read:schedule-exceptions read:dentist-blocks read:all-dentist-blocks",

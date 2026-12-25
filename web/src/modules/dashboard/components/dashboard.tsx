@@ -62,15 +62,16 @@ export function Dashboard({
     if (!chatId && title === "Servicios") return router.push("/servicios");
     if (!chatId && title === "Odontólogos") return router.push("/odontologos");
     if (!chatId && title === "Horarios") return router.push("/horarios");
+    if (!chatId && title === "Citas") return router.push("/citas");
     if (!chatId && title === "Pacientes") return router.push("/pacientes");
     if (!chatId && title === "Asistente virtual")
       return router.push("/asistente");
     if (!chatId && title === "Excepciones y bloqueos")
       return router.push("/excepciones");
-    if (settings && !chatId && ["Dashboard", "Agenda", "Citas"].includes(title))
+    if (settings && !chatId && ["Dashboard", "Agenda"].includes(title))
       return router.push(title === "Dashboard" ? "/" : "/#agenda");
     if (title === "Dashboard") window.scrollTo({ top: 0 });
-    else if (title === "Agenda" || title === "Citas")
+    else if (title === "Agenda")
       document.getElementById("agenda")?.scrollIntoView();
     else setPanel({ title, chatId });
   };
