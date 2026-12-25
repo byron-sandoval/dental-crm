@@ -1,4 +1,5 @@
 "use server";
+import { writableChat } from "../conversations/queries";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { api, session, ApiError } from "@/lib/api";
@@ -37,7 +38,11 @@ export async function getPatient(id: string) {
   return api<Patient>("/patients/" + z.uuid().parse(id));
 }
 const change = z.discriminatedUnion("operation", [
-  z.object({ operation: z.literal("create"), values: patientSchema }),
+  z.object({
+    operation: z.literal("create"),
+    values: patientSchema,
+    chatId: z.uuid().optional(),
+  }),
   z.object({
     operation: z.literal("edit"),
     id: z.uuid(),
@@ -69,9 +74,35 @@ export async function changePatient(input: z.input<typeof change>) {
         fecha_nacimiento: fields.fecha_nacimiento || null,
         observaciones: fields.observaciones || null,
       };
-      if (request.operation === "create")
-        await api("/patients", "POST", { ...body, origen });
-      else {
+      if (request.operation === "create") {
+        const id = request.chatId;
+        if (!id) await api("/patients", "POST", { ...body, origen });
+        else {
+          const chat = await writableChat(id);
+          if (chat.paciente_id || chat.telefono !== fields.telefono)
+            return "La conversación cambió. Actualizá el chat.";
+          const digits = chat.telefono.replace(/^\+/, "");
+          const existing = await searchPatients(digits, 1, true);
+          if (
+            existing.data.some((p) => p.telefono.replace(/^\+/, "") === digits)
+          )
+            return "Ya hay un paciente activo con ese teléfono. Usá Vincular paciente.";
+          const patient = await api<{ id: string }>("/patients", "POST", {
+            ...body,
+            telefono: chat.telefono,
+            origen: "WHATSAPP",
+          });
+          try {
+            const current = await writableChat(id);
+            if (current.paciente_id) throw new ApiError(409);
+            await api("/conversations/" + id + "/patient", "PATCH", {
+              paciente_id: z.uuid().parse(patient.id),
+            });
+          } catch {
+            return "Paciente registrado. No se pudo verificar el vínculo. Cerrá el formulario y revisá el chat antes de usar Vincular paciente.";
+          }
+        }
+      } else {
         const current = await getPatient(request.id);
         if (current.actualizado_en !== request.version)
           return "La ficha cambió. Cerrala y volvé a abrirla antes de editar.";

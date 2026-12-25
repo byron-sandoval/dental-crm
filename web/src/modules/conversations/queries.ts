@@ -46,3 +46,15 @@ export async function thread(id: string, page: number) {
     now: Date.now(),
   };
 }
+
+export async function writableChat(id: string) {
+  const permissions = await access("update:conversations");
+  if (!permissions.includes("read:patients")) throw new ApiError(403);
+  const chat = await api<Chat>("/conversations/" + id);
+  if (chat.estado === "CERRADA") throw new ApiError(409);
+  if (chat.usuario_asignado_id) {
+    const me = await api<{ id: string }>("/users/me");
+    if (me.id !== chat.usuario_asignado_id) throw new ApiError(403);
+  }
+  return chat;
+}

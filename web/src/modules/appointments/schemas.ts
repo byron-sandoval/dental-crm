@@ -27,3 +27,8 @@ export const changeSchema = z.discriminatedUnion("action", [
     .extend({ action: z.literal("reschedule"), motivo: reason }),
 ]);
 export type Change = z.infer<typeof changeSchema>;
+
+export const suggestion = booking
+  .omit({ origen: true, odontologo_id: true })
+  .extend({ servicio: z.string(), odontologo_id: z.uuid().optional() });
+export type Suggestion = z.infer<typeof suggestion>;

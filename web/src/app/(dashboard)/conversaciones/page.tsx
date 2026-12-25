@@ -40,6 +40,8 @@ async function Content({ searchParams }: Props) {
         key={initial ?? String(paused)}
         initial={initial}
         paused={paused}
+        today={data.today}
+        doctors={data.doctors}
         userId={data.userId}
         permissions={data.permissions}
         zone={data.clinic.zone}

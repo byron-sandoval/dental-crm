@@ -39,6 +39,8 @@ export type Message = {
   fecha_mensaje: string;
 };
 export type Viewer = {
+  today: string;
+  doctors: { id: string; name: string; available: boolean }[];
   userId: string;
   zone: string;
   permissions: string[];

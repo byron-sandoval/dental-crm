@@ -1,16 +1,29 @@
 "use server";
+import { writableChat } from "../conversations/queries";
 import { api, ApiError } from "@/lib/api";
 import { z } from "zod";
 import { save } from "@/lib/save";
 import type { Clinic } from "@/modules/clinic/types";
 import { TZDate } from "@date-fns/tz";
 import { revalidatePath } from "next/cache";
-import { changeSchema, type Change, booking, type Booking } from "./schemas";
+import {
+  suggestion,
+  changeSchema,
+  type Change,
+  booking,
+  type Booking,
+} from "./schemas";
 
-export async function createVisit(input: Booking) {
+export async function createVisit(input: Booking, chatId?: string) {
   const parsed = booking.safeParse(input);
   if (!parsed.success) return "Completá los datos de la cita.";
   const { fecha, hora, ...rest } = parsed.data;
+  if (chatId !== undefined) {
+    const chat = await writableChat(z.uuid().parse(chatId));
+    if (chat.paciente_id !== rest.paciente_id)
+      return "El vínculo del paciente cambió. Actualizá el chat.";
+    rest.origen = "WHATSAPP";
+  }
   const start = await localTime(fecha, hora);
   if (!start) return invalidTime;
   const issue = await save(
@@ -85,4 +98,14 @@ export async function changeVisit(id: string, input: Change) {
   revalidatePath("/citas");
   revalidatePath("/");
   return null;
+}
+
+export async function chatSuggestion(id: string, patientId: string) {
+  const result = await api<unknown>(
+    "/appointments/from-chat/" + z.uuid().parse(id),
+  );
+  const parsed = suggestion.safeParse(result);
+  return parsed.success && parsed.data.paciente_id === patientId
+    ? parsed.data
+    : null;
 }

@@ -14,7 +14,8 @@ import {
 } from "../schema";
 
 export type Editor =
-  { mode: "create" } | { mode: "edit" | "view" | "status"; row: Summary };
+  | { mode: "create"; chat?: { id: string; telefono: string } }
+  | { mode: "edit" | "view" | "status"; row: Summary };
 type Save = (input: Parameters<typeof changePatient>[0]) => Promise<void>;
 
 export function PatientModal({
@@ -61,12 +62,18 @@ export function PatientModal({
     setBusy(true);
     setIssue("");
     try {
-      const error = await changePatient(input);
+      const error = await changePatient(
+        input.operation === "create" && editor.mode === "create"
+          ? { ...input, chatId: editor.chat?.id }
+          : input,
+      );
       if (error) setIssue(error);
       else
         close(
           input.operation === "create"
-            ? "Paciente registrado."
+            ? editor.mode === "create" && editor.chat
+              ? "Paciente registrado y vinculado."
+              : "Paciente registrado."
             : input.operation === "edit"
               ? "Ficha actualizada."
               : input.restore
@@ -113,7 +120,10 @@ export function PatientModal({
           </div>
         </div>
       ) : editor.mode === "create" ? (
-        <PatientForm {...{ today, save, cancel, busy }} />
+        <PatientForm
+          chatPhone={editor.chat?.telefono}
+          {...{ today, save, cancel, busy }}
+        />
       ) : patient === undefined ? (
         <div role="status" className="grid place-items-center py-8">
           <LoaderCircle className="text-brand motion-safe:animate-spin" />
@@ -162,12 +172,14 @@ export function PatientModal({
 }
 
 function PatientForm({
+  chatPhone,
   patient,
   today,
   save,
   cancel,
   busy,
 }: {
+  chatPhone?: string;
   patient?: Patient;
   today: string;
   save: Save;
@@ -185,10 +197,10 @@ function PatientForm({
     defaultValues: {
       nombres: patient?.nombres ?? "",
       apellidos: patient?.apellidos ?? "",
-      telefono: patient?.telefono ?? "",
+      telefono: patient?.telefono ?? chatPhone ?? "",
       correo: patient?.correo ?? "",
       fecha_nacimiento: patient?.fecha_nacimiento ?? "",
-      origen: patient?.origen ?? "PRESENCIAL",
+      origen: patient?.origen ?? (chatPhone ? "WHATSAPP" : "PRESENCIAL"),
       observaciones: patient?.observaciones ?? "",
       acepta_recordatorios: patient?.acepta_recordatorios ?? false,
     },
@@ -231,6 +243,7 @@ function PatientForm({
           Teléfono
           <input
             type="tel"
+            readOnly={!!chatPhone}
             className="field mt-1"
             required
             maxLength={16}
@@ -277,7 +290,7 @@ function PatientForm({
             <select
               className="field mt-1"
               {...register("origen")}
-              disabled={!!patient}
+              disabled={!!patient || !!chatPhone}
             >
               {Object.entries(origins).map(([value, label]) => (
                 <option value={value} key={value}>
@@ -320,7 +333,9 @@ function PatientForm({
               ? "Guardando…"
               : patient
                 ? "Guardar cambios"
-                : "Registrar paciente"}
+                : chatPhone
+                  ? "Registrar y vincular"
+                  : "Registrar paciente"}
           </button>
         </div>
       </fieldset>

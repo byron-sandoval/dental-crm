@@ -1,3 +1,5 @@
+import { chatSuggestion } from "../appointments/actions";
+import type { Suggestion } from "../appointments/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,7 +12,9 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
-import { searchPatients } from "../patients/actions";
+import { NewVisit } from "../appointments/components/new-visit";
+import { PatientModal } from "../patients/components/patient-modal";
+import { getPatient, searchPatients } from "../patients/actions";
 import { fullName } from "@/lib/names";
 import { changeChat, readThread } from "./actions";
 import {
@@ -37,6 +41,8 @@ const delivery: Record<string, string> = {
 };
 export function Thread({
   id,
+  today,
+  doctors,
   userId,
   permissions,
   zone,
@@ -50,6 +56,40 @@ export function Thread({
   refresh: () => void;
   back: () => void;
 }) {
+  const [adding, add] = useState(false);
+  const [booking, book] = useState<{
+    id: string;
+    patientId: string;
+    suggestion: Suggestion | null | false;
+    name: string;
+  }>();
+  const [notice, notify] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  async function schedule(patientId: string) {
+    wait(true);
+    warn("");
+    try {
+      const [patient, suggestion] = await Promise.all([
+        getPatient(patientId),
+        chatSuggestion(id, patientId).catch(() => false as const),
+      ]);
+      if (!patient.activo) return warn("El paciente está inactivo.");
+      book({
+        suggestion,
+        id,
+        patientId,
+        name: fullName(patient) + " · " + patient.telefono,
+      });
+    } catch {
+      warn("No pudimos consultar al paciente vinculado.");
+    } finally {
+      wait(false);
+    }
+  }
   const [page, go] = useState(1);
   const load = useCallback(() => readThread(id, page), [id, page]);
   const result = useRefresh(load, revision);
@@ -205,6 +245,35 @@ export function Thread({
                 Reanudar IA
               </button>
             )}
+            {editable &&
+              !chat.paciente_id &&
+              permissions.includes("read:patients") &&
+              permissions.includes("create:patients") && (
+                <button
+                  className="control"
+                  onClick={() => {
+                    warn("");
+                    add(true);
+                  }}
+                >
+                  Agregar paciente
+                </button>
+              )}
+            {editable &&
+              chat.paciente_id &&
+              [
+                "read:patients",
+                "create:appointments",
+                "read:dentists",
+                "read:dentist-services",
+              ].every((p) => permissions.includes(p)) && (
+                <button
+                  className="control"
+                  onClick={() => chat.paciente_id && schedule(chat.paciente_id)}
+                >
+                  Agendar cita
+                </button>
+              )}
             {editable && permissions.includes("read:patients") && (
               <button
                 className="control"
@@ -280,6 +349,11 @@ export function Thread({
         })}
       </div>
       <footer className="border-t border-line p-3 text-sm">
+        {notice && (
+          <p className="mb-2 text-brand" role="status">
+            {notice}
+          </p>
+        )}
         {(error || result?.failed) && (
           <p role="alert" className="mb-2 text-red-600 dark:text-red-300">
             {error || "No se pudo actualizar el chat. Verificá la conexión."}
@@ -334,6 +408,30 @@ export function Thread({
           </form>
         )}
       </footer>
+      {adding && (
+        <PatientModal
+          today={today}
+          editor={{ mode: "create", chat: { id, telefono: chat.telefono } }}
+          close={(message) => {
+            add(false);
+            if (message) notify(message);
+            refresh();
+          }}
+        />
+      )}
+      {booking && (
+        <Modal title="Agendar cita" close={() => book(undefined)}>
+          <NewVisit
+            data={{ today, date: today, doctors }}
+            chat={booking}
+            done={() => {
+              book(undefined);
+              notify("Cita pendiente. Confirmala desde Citas.");
+              refresh();
+            }}
+          />
+        </Modal>
+      )}
       {confirm && (
         <Modal
           title={
@@ -358,7 +456,7 @@ export function Thread({
                     " (" +
                     chat.telefono +
                     ")?"
-                  : "No encontramos una ficha activa accesible con este teléfono. Revisá Pacientes y registralo con el código de país si corresponde."}
+                  : "No encontramos una ficha activa accesible con este teléfono. Revisá el número antes de registrar al paciente."}
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <button
