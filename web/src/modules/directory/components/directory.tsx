@@ -2,15 +2,9 @@ import { useState } from "react";
 import { useList } from "@/hooks/use-list";
 import { List } from "@/components/ui/list";
 
-export function Directory({
-  section,
-  chatId,
-}: {
-  section: string;
-  chatId?: string;
-}) {
+export function Directory({ section }: { section: string }) {
   const [term, setTerm] = useState("");
-  const items = useList(section, term, chatId);
+  const items = useList(section, term);
   return (
     <>
       {["Pacientes", "Usuarios"].includes(section) && (

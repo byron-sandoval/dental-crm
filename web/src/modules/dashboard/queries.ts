@@ -100,6 +100,7 @@ export async function loadDashboard(query: Query, settings = false) {
   );
   return {
     settings: settings ? clinic : undefined,
+    userId: user.id,
     name: fullName(user),
     email: user.correo,
     phone: user.telefono,

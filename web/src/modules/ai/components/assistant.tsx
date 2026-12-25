@@ -12,7 +12,6 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { preferences, type Preferences } from "../schema";
 import { updateAssistant } from "../actions";
-import { ChatReview } from "./chat-review";
 import { KnowledgeBase } from "./knowledge-base";
 
 const texts = [
@@ -42,12 +41,10 @@ export function Assistant({
   initial,
   enabled,
   permissions,
-  zone,
 }: {
   initial: Preferences;
   enabled: boolean;
   permissions: string[];
-  zone: string;
 }) {
   const edit = permissions.includes("update:ai");
   const [knowledge, showKnowledge] = useState(false);
@@ -172,13 +169,6 @@ export function Assistant({
         </button>
       </div>
       {knowledge && <KnowledgeBase editable={edit} />}
-      {!knowledge && permissions.includes("read:conversations") && (
-        <ChatReview
-          enabled={enabled}
-          zone={zone}
-          canResume={permissions.includes("update:conversations")}
-        />
-      )}
       <form hidden={knowledge} onSubmit={submit} className="space-y-4">
         <fieldset
           disabled={!edit || busy}

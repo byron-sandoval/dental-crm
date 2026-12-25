@@ -1,6 +1,17 @@
 import type { SearchResult } from '../appointments/appointment-slots.service';
 import { normalize } from './dialogue';
 
+export const patientNamePrompt =
+  '¿Me compartís tu nombre y apellido para continuar con la reserva? 😊';
+
+export function isPatientNamePrompt(text?: string) {
+  return (
+    text === patientNamePrompt ||
+    text ===
+      'Para que recepción pueda registrar tu solicitud, ¿me compartís tu nombre y apellido? 😊\n\nEl horario aún no está reservado.'
+  );
+}
+
 export type BookingMenu =
   | { type: 'list'; titles: string[]; more: boolean; dates?: boolean }
   | { type: 'confirm' };

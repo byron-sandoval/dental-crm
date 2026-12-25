@@ -256,7 +256,7 @@ describe('Respuestas de WhatsApp', () => {
     expect(mensaje.updateMany).toHaveBeenCalledTimes(4);
     expect(mensaje.updateMany).toHaveBeenNthCalledWith(2, {
       where: {
-        remitente: { in: ['USUARIO', 'IA'] },
+        remitente: { in: ['USUARIO', 'IA', 'SISTEMA'] },
         estado: { in: ['PENDIENTE', 'ENVIADO'] },
         OR: [
           { whatsapp_message_id: 'wamid.1' },

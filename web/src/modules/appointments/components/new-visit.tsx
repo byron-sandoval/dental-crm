@@ -3,12 +3,17 @@ import { useList } from "@/hooks/use-list";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { booking, type Booking } from "@/modules/appointments/schemas";
+import {
+  booking,
+  type Suggestion,
+  type Booking,
+} from "@/modules/appointments/schemas";
 import { createVisit } from "../actions";
 
 export function NewVisit({
   data,
   done,
+  chat,
 }: {
   data: {
     date: string;
@@ -16,10 +21,22 @@ export function NewVisit({
     dentist?: string;
     doctors: { id: string; name: string; available: boolean }[];
   };
+  chat?: {
+    id: string;
+    patientId: string;
+    suggestion: Suggestion | null | false;
+    name: string;
+  };
   done: () => void;
 }) {
+  const request = chat?.suggestion || null;
+  const preset =
+    request?.odontologo_id &&
+    data.doctors.some((d) => d.available && d.id === request.odontologo_id)
+      ? request
+      : null;
   const [term, setTerm] = useState("");
-  const patients = useList("Pacientes", term);
+  const patients = useList(chat ? "" : "Pacientes", term);
   const {
     register,
     handleSubmit,
@@ -29,16 +46,20 @@ export function NewVisit({
   } = useForm<Booking>({
     resolver: zodResolver(booking),
     defaultValues: {
-      fecha: data.date < data.today ? data.today : data.date,
-      odontologo_id: data.dentist,
-      origen: "TELEFONO",
+      fecha: preset?.fecha ?? (data.date < data.today ? data.today : data.date),
+      hora: preset?.hora ?? "",
+      servicio_id: preset?.servicio_id ?? "",
+      odontologo_id: preset?.odontologo_id ?? data.dentist,
+      paciente_id: chat?.patientId,
+      origen: chat ? "WHATSAPP" : "TELEFONO",
     },
   });
   const doctor = useWatch({ control, name: "odontologo_id" });
+  const service = useWatch({ control, name: "servicio_id" });
   const options = useList(doctor ? "asignaciones" : "", doctor);
   const [error, setError] = useState("");
   const submit = handleSubmit(async (values) => {
-    const failure = await createVisit(values).catch(
+    const failure = await createVisit(values, chat?.id).catch(
       () => "No se pudo confirmar el resultado. Revisá la agenda.",
     );
     if (failure) setError(failure);
@@ -49,37 +70,67 @@ export function NewVisit({
       onSubmit={submit}
       className="grid gap-4 [&_label]:grid [&_label]:gap-1.5"
     >
-      <label>
-        Buscar paciente
-        <input
-          type="search"
-          className="field"
-          maxLength={100}
-          value={term}
-          onChange={(e) => {
-            setTerm(e.target.value);
-            setValue("paciente_id", "");
-          }}
-          placeholder="Nombre o teléfono"
-        />
-      </label>
-      <label>
-        Paciente
-        <select className="field" {...register("paciente_id")} required>
-          <option value="">
-            {patients === undefined
-              ? "Buscando…"
-              : patients?.length
-                ? "Seleccioná un paciente"
-                : "Sin resultados"}
-          </option>
-          {patients?.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} · {p.detail}
-            </option>
-          ))}
-        </select>
-      </label>
+      {chat ? (
+        <div className="rounded-xl bg-canvas p-3 text-sm">
+          <strong>{chat.name}</strong>
+          {request && (
+            <p className="mt-2">
+              Solicitud · {request.servicio} ·{" "}
+              {request.fecha.split("-").reverse().join("/")} · {request.hora}
+            </p>
+          )}
+          {request && !preset && (
+            <p role="status" className="mt-2 font-medium">
+              El horario solicitado ya no está disponible para esta selección.
+              Acordá otro horario con el paciente.
+            </p>
+          )}
+          {chat.suggestion === false && (
+            <p role="alert">
+              No se pudo consultar la solicitud. Revisá el chat y completá los
+              datos manualmente.
+            </p>
+          )}
+          <p className="subtitle">
+            WhatsApp · La cita quedará pendiente de confirmación.
+          </p>
+        </div>
+      ) : (
+        <>
+          {" "}
+          <label>
+            Buscar paciente
+            <input
+              type="search"
+              className="field"
+              maxLength={100}
+              value={term}
+              onChange={(e) => {
+                setTerm(e.target.value);
+                setValue("paciente_id", "");
+              }}
+              placeholder="Nombre o teléfono"
+            />
+          </label>
+          <label>
+            Paciente
+            <select className="field" {...register("paciente_id")} required>
+              <option value="">
+                {patients === undefined
+                  ? "Buscando…"
+                  : patients?.length
+                    ? "Seleccioná un paciente"
+                    : "Sin resultados"}
+              </option>
+              {patients?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.detail}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
       <label>
         Odontólogo
         <select
@@ -104,6 +155,7 @@ export function NewVisit({
         <select
           className="field"
           disabled={!doctor}
+          value={service ?? ""}
           {...register("servicio_id")}
           required
         >
@@ -140,14 +192,16 @@ export function NewVisit({
           />
         </label>
       </div>
-      <label>
-        Origen
-        <select className="field" {...register("origen")}>
-          <option value="TELEFONO">Teléfono</option>
-          <option value="PRESENCIAL">Presencial</option>
-          <option value="WHATSAPP">WhatsApp</option>
-        </select>
-      </label>
+      {!chat && (
+        <label>
+          Origen
+          <select className="field" {...register("origen")}>
+            <option value="TELEFONO">Teléfono</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="WHATSAPP">WhatsApp</option>
+          </select>
+        </label>
+      )}
       {(error || Object.keys(errors).length > 0) && (
         <p role="alert" className="text-red-600">
           {error || "Revisá los campos de la cita."}
@@ -157,7 +211,10 @@ export function NewVisit({
         <Dialog.Close className="control" type="button">
           Cancelar
         </Dialog.Close>
-        <button disabled={isSubmitting} className="primary">
+        <button
+          disabled={isSubmitting || !options?.some((s) => s.id === service)}
+          className="primary"
+        >
           {isSubmitting ? "Guardando…" : "Guardar cita"}
         </button>
       </div>

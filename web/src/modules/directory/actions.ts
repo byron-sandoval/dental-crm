@@ -3,7 +3,6 @@ import { api } from "@/lib/api";
 import { z } from "zod";
 import type { Page, Person } from "@/types/common";
 import { fullName } from "@/lib/names";
-import { listChats } from "@/modules/conversations/queries";
 
 export async function directory(section: string, term = "") {
   const search = z.string().trim().max(100).parse(term);
@@ -21,9 +20,6 @@ export async function directory(section: string, term = "") {
         detail: row.telefono ?? row.correo,
       }));
     }
-    case "Atención humana":
-    case "Conversaciones de WhatsApp":
-      return listChats(section === "Atención humana");
     default:
       return [];
   }

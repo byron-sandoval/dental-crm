@@ -23,6 +23,8 @@ import {
   reservationTime,
 } from './dialogue';
 import {
+  isPatientNamePrompt,
+  patientNamePrompt,
   chooseTime,
   confirmation,
   dayLabel,
@@ -142,6 +144,16 @@ export class AiService {
       )
     )
       return transfer();
+    // El nombre queda en el chat para que recepción revise la ficha.
+    if (chat && isPatientNamePrompt(previous)) {
+      if (
+        /^(ya no quiero reservar|mejor no|no reservar|no gracias)$/.test(text)
+      )
+        return say('De acuerdo. No se registró ninguna cita.');
+      if (/^(si|si reservar|reservar|ok|dale)$/.test(text))
+        return say(patientNamePrompt);
+      return transfer();
+    }
     if (chat && !settings.disponible_24h && !(await this.slots.openNow()))
       return say(settings.mensaje_fuera_horario);
     const [catalog, clinic, knowledge] = await Promise.all([
@@ -220,7 +232,7 @@ export class AiService {
               range(time, context.duracion_minutos) +
               '. No se creó ninguna cita.',
           );
-        if (!chat.paciente_id) return transfer();
+        if (!chat.paciente_id) return say(patientNamePrompt);
         return {
           ...say(
             '¡Listo! Registramos tu solicitud de ' +

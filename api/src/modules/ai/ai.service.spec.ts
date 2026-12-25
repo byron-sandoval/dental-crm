@@ -300,7 +300,37 @@ describe('Asistente de IA', () => {
     const guest = await ai.answer('Sí', summary.respuesta, config, {
       paciente_id: null,
     });
-    expect(guest.transferir_recepcion).toBe(true);
+    expect(guest.transferir_recepcion).toBe(false);
+    expect(guest.respuesta).toBe(
+      '¿Me compartís tu nombre y apellido para continuar con la reserva? 😊',
+    );
+    expect(guest.selection).toBeUndefined();
+    const unlinked = { paciente_id: null };
+    const repeat = await ai.answer(
+      'Sí, reservar',
+      guest.respuesta,
+      config,
+      unlinked,
+    );
+    expect(repeat).toEqual(guest);
+    const handoff = await ai.answer(
+      'María del Carmen Pérez',
+      guest.respuesta,
+      config,
+      unlinked,
+    );
+    expect(handoff).toEqual({
+      respuesta: config.mensaje_transferencia,
+      transferir_recepcion: true,
+    });
+    const declined = await ai.answer(
+      'No gracias',
+      guest.respuesta,
+      config,
+      unlinked,
+    );
+    expect(declined.transferir_recepcion).toBe(false);
+    expect(declined.selection).toBeUndefined();
     const patient = { paciente_id: 'p' };
     for (const choice of [
       'Reserva 10:00',
