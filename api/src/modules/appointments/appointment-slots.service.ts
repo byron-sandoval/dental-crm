@@ -19,16 +19,6 @@ function windows(shifts: Shift[]) {
   }
   return ranges;
 }
-// Mantener los turnos ya ofrecidos y sumar alternativas en cada cuarto de hora.
-function starts(first: number, last: number, step: number) {
-  const quarter = 15 * minute;
-  const times = new Set<number>();
-  for (let t = first; t <= last; t += step) times.add(t);
-  for (let t = Math.ceil(first / quarter) * quarter; t <= last; t += quarter)
-    times.add(t);
-  return [...times].sort((a, b) => a - b);
-}
-
 type Slots = Map<
   string,
   { odontologo_id: string; servicio_id: string; fecha_inicio: string }
@@ -239,11 +229,11 @@ export class AppointmentSlotsService {
 
         for (const shift of windows(dentist)) {
           for (const opening of openings) {
-            for (const time of starts(
-              Math.max(shift.start, opening.start),
-              Math.min(shift.end, opening.end) - duration,
-              duration + gap,
-            )) {
+            for (
+              let time = Math.max(shift.start, opening.start);
+              time + duration <= Math.min(shift.end, opening.end);
+              time += duration + gap
+            ) {
               const initial = midnight + time;
               const clock = local(new Date(initial));
               const start =

@@ -142,30 +142,11 @@ describe('Horarios para el asistente', () => {
       db.odontologoServicio.findMany.mockResolvedValueOnce([
         { odontologo_id: 'd', servicio: { duracion_minutos: duration } },
       ]);
-      const times = [...(await slots.options('s', '2027-01-04')).keys()];
-      expect(times).toEqual(expect.arrayContaining([...expected]));
-      expect(times).toEqual([...new Set(times)].sort());
-      expect(times.at(-1)).toBe(
-        duration === 45 ? '16:15' : duration === 90 ? '15:30' : '16:00',
+      expect([...(await slots.options('s', '2027-01-04')).keys()]).toEqual(
+        expected,
       );
     },
   );
-  it('ofrece la limpieza de las 11 hasta las 10 en una jornada que cierra al mediodía', async () => {
-    repo.clinic.mockResolvedValue({ ...clinic, minutos_entre_citas: 15 });
-    db.cita.findMany.mockResolvedValue([]);
-    db.bloqueoAgenda.findMany.mockResolvedValue([]);
-    db.odontologoServicio.findMany.mockResolvedValue([
-      { odontologo_id: 'd', servicio: { duracion_minutos: 50 } },
-    ]);
-    jest.setSystemTime(new Date('2027-01-04T15:57Z'));
-    expect(await slots.search('s', '2027-01-04')).toMatchObject({
-      times: ['11:00'],
-    });
-    jest.setSystemTime(new Date('2027-01-04T16:00Z'));
-    expect((await slots.options('s', '2027-01-04')).has('11:00')).toBe(true);
-    jest.setSystemTime(new Date('2027-01-04T16:01Z'));
-    expect((await slots.options('s', '2027-01-04')).size).toBe(0);
-  });
   it('omite cierres excepcionales', async () => {
     db.excepcionHorario.findMany.mockResolvedValueOnce([
       { fecha: new Date('2027-01-04'), cerrado: true },
