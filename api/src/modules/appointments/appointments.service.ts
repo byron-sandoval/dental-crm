@@ -35,7 +35,13 @@ const transitions: Record<EstadoCita, EstadoCita[]> = {
     'CANCELADA',
     'REPROGRAMADA',
   ],
-  CONFIRMADA: ['EN_ESPERA', 'AUSENTE', 'CANCELADA', 'REPROGRAMADA'],
+  CONFIRMADA: [
+    'EN_ESPERA',
+    'EN_ATENCION',
+    'AUSENTE',
+    'CANCELADA',
+    'REPROGRAMADA',
+  ],
   EN_ESPERA: ['EN_ATENCION', 'CANCELADA'],
   EN_ATENCION: ['COMPLETADA'],
   COMPLETADA: [],
@@ -138,7 +144,8 @@ export class AppointmentsService {
       const next = input.estado;
       this.validateTransition(current, next);
       const now = new Date();
-      if (next === 'EN_ESPERA') {
+      const direct = current.estado === 'CONFIRMADA' && next === 'EN_ATENCION';
+      if (next === 'EN_ESPERA' || direct) {
         const clinic = await this.repo.clinic(tx);
         if (!clinic)
           throw new ConflictException(
@@ -158,7 +165,10 @@ export class AppointmentsService {
       const dates = {
         CONFIRMADA: { confirmada_en: now },
         EN_ESPERA: { llegada_en: now },
-        EN_ATENCION: { atencion_inicio: now },
+        EN_ATENCION: {
+          atencion_inicio: now,
+          ...(direct && { llegada_en: current.llegada_en ?? now }),
+        },
         COMPLETADA: { completada_en: now },
         AUSENTE: {},
       };
@@ -167,7 +177,12 @@ export class AppointmentsService {
         ...dates[next],
       });
       await this.repo.record(tx, updated, current.estado, user.id);
-      if (next === 'EN_ESPERA' || next === 'AUSENTE' || next === 'COMPLETADA')
+      if (
+        direct ||
+        next === 'EN_ESPERA' ||
+        next === 'AUSENTE' ||
+        next === 'COMPLETADA'
+      )
         await this.repo.cancelReminders(tx, id);
       return updated;
     });
