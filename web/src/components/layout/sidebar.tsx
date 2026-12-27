@@ -71,7 +71,7 @@ export function Sidebar({
 }: Props) {
   const active = activePage ?? (data.stats ? "Dashboard" : "Citas");
   return (
-    <div className="flex h-full flex-col bg-paper">
+    <div className="flex h-full flex-col bg-paper dark:bg-[#070c16]">
       <div
         className={
           "flex min-h-16 items-center border-b border-line " +

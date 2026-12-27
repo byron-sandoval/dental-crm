@@ -77,7 +77,7 @@ export function WeeklyAgenda({
               <span
                 className={
                   "grid size-8 place-items-center rounded-full font-semibold " +
-                  (day === today ? "bg-brand text-white" : "")
+                  (day === today ? "bg-brand text-white dark:text-canvas" : "")
                 }
               >
                 {Number(day.slice(-2))}

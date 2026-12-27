@@ -99,7 +99,7 @@ export function Header({
     "read:dentist-services",
   ].every((p) => data.permissions.includes(p));
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-paper px-3 sm:gap-3 lg:px-7">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-paper px-3 sm:gap-3 lg:px-7 dark:bg-[#070c16]">
       <button className="icon lg:hidden" onClick={open} aria-label="Abrir menú">
         <MenuIcon size={18} />
       </button>

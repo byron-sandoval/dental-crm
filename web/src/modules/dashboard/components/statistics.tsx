@@ -38,26 +38,26 @@ export function Indicators({ stats, days }: { stats: Stats; days: string }) {
       value: p.total,
       caption: change(p.total, a.total),
       icon: CalendarCheck,
-      color: "text-indigo-600 bg-indigo-50",
+      color: "text-indigo-600 bg-indigo-50 dark:text-indigo-300 dark:bg-indigo-500/20",
     },
     {
       name: "Confirmadas",
       state: "CONFIRMADA",
       icon: CheckCircle2,
-      color: "text-green-700 bg-green-100",
+      color: "text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-500/15",
     },
     {
       name: "Pendientes",
       state: "PENDIENTE",
       icon: Clock3,
-      color: "text-amber-700 bg-amber-100",
+      color: "text-amber-700 bg-amber-100 dark:text-amber-400 dark:bg-amber-500/15",
     },
     {
       name: "Pacientes",
       value: stats.pacientes_activos,
       caption: "Activos en la clínica",
       icon: UserRoundPlus,
-      color: "text-teal-700 bg-teal-100",
+      color: "text-teal-700 bg-teal-100 dark:text-teal-300 dark:bg-teal-500/15",
     },
     {
       name: "Completadas",
@@ -67,13 +67,13 @@ export function Indicators({ stats, days }: { stats: Stats; days: string }) {
           ? "Sin tasa de asistencia"
           : stats.asistencia_porcentaje + "% de asistencia",
       icon: Sparkles,
-      color: "text-teal-700 bg-teal-100",
+      color: "text-teal-700 bg-teal-100 dark:text-teal-300 dark:bg-teal-500/15",
     },
     {
       name: "Canceladas",
       state: "CANCELADA",
       icon: XCircle,
-      color: "text-red-700 bg-red-100",
+      color: "text-red-700 bg-red-100 dark:text-red-400 dark:bg-red-500/15",
     },
   ] as const;
   return (
