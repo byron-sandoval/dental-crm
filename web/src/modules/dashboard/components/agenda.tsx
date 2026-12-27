@@ -6,7 +6,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { initials } from "@/lib/names";
-import { states } from "@/modules/appointments/types";
+import { filterStates, states } from "@/modules/appointments/types";
 import type { Controls } from "@/modules/dashboard/types";
 
 export function Agenda({
@@ -56,7 +56,7 @@ export function Agenda({
             onChange={(e) => change({ estado: e.target.value, pagina: "" })}
           >
             <option value="">Todos los estados</option>
-            {Object.entries(states).map(([id, [name]]) => (
+            {filterStates.map(([id, [name]]) => (
               <option key={id} value={id}>
                 {name}
               </option>

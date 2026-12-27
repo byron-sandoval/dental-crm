@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Eye, LoaderCircle } from "lucide-react";
 import type { Schedule, Appointment } from "../queries";
-import { states } from "../types";
+import { filterStates, states } from "../types";
 import { VisitModal } from "./visit-modal";
 
 const label = (day: string) =>
@@ -175,7 +175,7 @@ export function Appointments({
           onChange={(e) => filter(e.target.value)}
         >
           <option value="">Todos los estados</option>
-          {Object.entries(states).map(([id, [name]]) => (
+          {filterStates.map(([id, [name]]) => (
             <option key={id} value={id}>
               {name}
             </option>

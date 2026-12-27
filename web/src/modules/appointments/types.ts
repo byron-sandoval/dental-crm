@@ -9,6 +9,9 @@ export const states = {
   REPROGRAMADA: ["Reprogramada", "#ec4899"],
 } as const;
 export type State = keyof typeof states;
+export const filterStates = Object.entries(states).filter(
+  ([id]) => id !== "EN_ESPERA",
+);
 export type Visit = {
   id: string;
   estado: State;
