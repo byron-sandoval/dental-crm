@@ -21,6 +21,16 @@ import { DashboardQueryDto, DashboardResponseDto } from './dto/dashboard.dto';
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
+  @Get('notifications')
+  @Permissions(['read:dashboard'])
+  @ApiOperation({
+    summary:
+      'Consultar citas pendientes de hoy y próximos días, y chats en espera',
+  })
+  notifications(@Req() req: { user: AuthenticatedUser }) {
+    return this.dashboard.notifications(req.user);
+  }
+
   @Get()
   @Permissions(['read:dashboard'])
   @ApiOperation({

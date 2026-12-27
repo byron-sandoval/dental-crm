@@ -19,6 +19,7 @@ describe('Dashboard', () => {
     services: jest.fn(),
     activePatients: jest.fn(),
     pendingChats: jest.fn(),
+    pendingVisits: jest.fn(),
     activeUsers: jest.fn(),
   };
   const authenticate = jest.fn();
@@ -52,6 +53,56 @@ describe('Dashboard', () => {
     authenticate.mockResolvedValue({ permissions: ['read:dashboard'] });
     repo.clinic.mockResolvedValue(clinic);
     repo.counts.mockResolvedValue([]);
+  });
+  it('separa hoy y próximas citas sin depender de filtros del panel', async () => {
+    authenticate.mockResolvedValue({
+      permissions: [
+        'read:dashboard',
+        'read:appointments',
+        'read:all-appointments',
+      ],
+    });
+    repo.pendingVisits.mockResolvedValue({ pending: 2, upcoming: 4 });
+    await request(app.getHttpServer())
+      .get(path + '/notifications')
+      .set('Authorization', 'Bearer test')
+      .expect(200, { pending: 2, upcoming: 4, chats: 0 });
+    expect(repo.pendingVisits).toHaveBeenCalledWith(
+      clinic.zona_horaria,
+      expect.any(String),
+      null,
+    );
+    expect(repo.pendingChats).not.toHaveBeenCalled();
+    expect(repo.counts).not.toHaveBeenCalled();
+  });
+  it('limita los avisos del odontólogo a sus citas según la fecha local', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-28T03:00:00Z'));
+    try {
+      repo.pendingVisits.mockResolvedValue({ pending: 0, upcoming: 1 });
+      await service.notifications({
+        id: 'staff',
+        auth0Id: 'staff',
+        permissions: ['read:dashboard', 'read:appointments'],
+      });
+      expect(repo.pendingVisits).toHaveBeenCalledWith(
+        clinic.zona_horaria,
+        '2026-12-27',
+        'staff',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+  it('solo cuenta chats sin permiso de citas', async () => {
+    repo.pendingChats.mockResolvedValue(3);
+    expect(
+      await service.notifications({
+        id: 'staff',
+        auth0Id: 'staff',
+        permissions: ['read:dashboard', 'read:conversations'],
+      }),
+    ).toEqual({ pending: 0, upcoming: 0, chats: 3 });
+    expect(repo.pendingVisits).not.toHaveBeenCalled();
   });
   it('documenta la ruta con Swagger', () => {
     expect(
