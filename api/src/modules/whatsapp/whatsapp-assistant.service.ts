@@ -3,7 +3,13 @@ import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AiService, type AssistantReply } from '../ai/ai.service';
 import { suggestions } from '../ai/booking-dialogue';
-import { missingOffer, reservationTime } from '../ai/dialogue';
+import {
+  missingOffer,
+  reservationTime,
+  weekdayReply,
+  interpretQuery,
+  normalize,
+} from '../ai/dialogue';
 import { AppointmentSlotsService } from '../appointments/appointment-slots.service';
 import { WhatsAppMessagesService } from './whatsapp-messages.service';
 
@@ -61,7 +67,7 @@ export class WhatsAppAssistantService {
     if (age > 24 * 3600000 || age < -60000) return;
     let previous = '';
     const retry = reservationTime(incoming.contenido);
-    // Solo saltar pares de intento de reserva y respuesta de error.
+    // Recuperar solo la pregunta de fecha tras una corrección, nunca una confirmación.
     for (let i = 1; i < chat.mensajes.length; i += 2) {
       const prior = chat.mensajes[i];
       if (
@@ -71,6 +77,14 @@ export class WhatsAppAssistantService {
       )
         break;
       const attempt = chat.mensajes[i + 1];
+      if (
+        i === 1 &&
+        prior.contenido === fallback &&
+        attempt?.remitente === 'CONTACTO' &&
+        chat.mensajes[i + 2]?.contenido.includes('¿Para qué día') &&
+        weekdayReply(interpretQuery(normalize(incoming.contenido)))
+      )
+        continue;
       if (
         retry &&
         (prior.contenido === missingOffer || prior.contenido === fallback) &&

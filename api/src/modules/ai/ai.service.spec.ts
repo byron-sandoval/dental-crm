@@ -192,6 +192,49 @@ describe('Asistente de IA', () => {
       controller.preview({ mensaje: 'Consulta' }),
     ).resolves.toMatchObject({ respuesta: settings.mensaje_sin_respuesta });
   });
+  it('entiende el martes después de elegir ortodoncia sin confirmar una cita', async () => {
+    const cfg = { ...settings, disponible_24h: true, permite_reservar: true };
+    const chat = { paciente_id: 'p' };
+    list.mockResolvedValue({
+      total: 1,
+      data: [
+        {
+          id: 'ort',
+          nombre: 'Ortodoncia',
+          permite_reserva_ia: true,
+          duracion_minutos: 60,
+        },
+      ],
+    });
+    db.configuracionClinica.findFirst.mockResolvedValue({
+      zona_horaria: 'America/Managua',
+    });
+    search.mockResolvedValue({ kind: 'schedule', times: ['13:00'], dates: [] });
+    const first = await ai.answer(
+      'Ortodoncia',
+      '¿Qué servicio te interesa?',
+      cfg,
+      chat,
+    );
+    expect(first.respuesta).toContain('¿Para qué día');
+    const retry = await ai.answer('Mates?', first.respuesta, cfg, chat);
+    expect(search).not.toHaveBeenCalled();
+    expect(retry.respuesta).toContain('Ortodoncia');
+    for (const message of [
+      'No te digo para digo para el martes',
+      'para el martes',
+      'martes por favor',
+    ]) {
+      const result = await ai.answer(message, retry.respuesta, cfg, chat);
+      expect(result.respuesta).toContain('1:00 p. m.');
+      expect(result.selection).toBeUndefined();
+      expect(result.transferir_recepcion).toBe(false);
+      expect(
+        new Date(search.mock.calls.at(-1)?.[1] as string).getUTCDay(),
+      ).toBe(2);
+    }
+    expect(http).not.toHaveBeenCalled();
+  });
   it('ofrece horarios para una cita nueva de ortodoncia sin derivar ni reservar', async () => {
     list.mockResolvedValueOnce({
       total: 1,
@@ -441,7 +484,6 @@ describe('Asistente de IA', () => {
     ['Soy {{nombre_asistente}}.', 'Soy Laura.'],
     ['Hola desde Clínica Dalia', 'Hola desde Clínica Dalia'],
   ])('personaliza la bienvenida de WhatsApp: %s', async (text, expected) => {
-    respond({ functionCall: { name: 'bienvenida', args: {} } });
     const reply = await ai.answer(
       'Hola',
       '',
@@ -454,6 +496,62 @@ describe('Asistente de IA', () => {
       { paciente_id: null },
     );
     expect(reply.respuesta).toBe(expected);
+    expect(http).not.toHaveBeenCalled();
+  });
+  it.each([
+    'Holaaa 👋',
+    'Olaa',
+    'Holiss',
+    'Buenas',
+    'Hola, buenos días',
+    'Buenas noches',
+  ])('saluda sin Gemini ni catálogo: %s', async (message) => {
+    const reply = await ai.answer(
+      message,
+      '',
+      { ...settings, disponible_24h: true },
+      { paciente_id: null },
+    );
+    expect(reply.respuesta).toBe(settings.mensaje_bienvenida);
+    expect(http).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['Holaaa, cuánto bale una limpiesa', 'hola cuanto vale una limpieza'],
+    ['Ola kiero una sita', 'hola quiero una cita'],
+    ['Tenés campito pal viernes', 'tenes cupo para el viernes'],
+    ['Aceptan targeta', 'aceptan tarjeta'],
+    ['Cuánto sale sacarme una muela', 'cuanto sale sacarme una muela'],
+    ['Kiero ponerme frenillos', 'quiero ponerme frenillos'],
+  ])(
+    'preserva la consulta pública para Gemini: %s',
+    async (message, expected) => {
+      respond({ functionCall: { name: 'consultarServicios', args: {} } });
+      await ai.answer(
+        message + ' Soy Pepita 88888888',
+        '',
+        { ...settings, disponible_24h: true },
+        { paciente_id: null },
+      );
+      const body = http.mock.calls[0][1]?.body;
+      expect(body).toContain(expected);
+      expect(body).not.toMatch(/pepita|88888888/i);
+    },
+  );
+  it.each([
+    'Kiero cambiar mi sita',
+    'Hola ya no podré ir',
+    'Ola me duele una muela',
+  ])('deriva sin reservar: %s', async (message) => {
+    const reply = await ai.answer(
+      message,
+      '',
+      { ...settings, disponible_24h: true },
+      { paciente_id: null },
+    );
+    expect(reply.transferir_recepcion).toBe(true);
+    expect(reply.selection).toBeUndefined();
+    expect(http).not.toHaveBeenCalled();
   });
   it('muestra el saludo anterior como plantilla sin reescribir la ficha', async () => {
     db.configuracionIA.findFirst.mockResolvedValueOnce({
@@ -478,8 +576,11 @@ describe('Asistente de IA', () => {
     expect(body).not.toMatch(/pepita|88888888|privado/i);
   });
   it('responde 503 sin exponer el error externo', async () => {
-    await expect(controller.preview({ mensaje: 'Hola' })).rejects.toMatchObject(
-      { status: 503, message: expect.not.stringContaining('offline') },
-    );
+    await expect(
+      controller.preview({ mensaje: '¿Cuánto cuesta una limpieza?' }),
+    ).rejects.toMatchObject({
+      status: 503,
+      message: expect.not.stringContaining('offline'),
+    });
   });
 });

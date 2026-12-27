@@ -10,6 +10,46 @@ export function normalize(text: string) {
     .trim();
 }
 
+// Solo para interpretar consultas. Las confirmaciones y horas usan el texto original.
+const variants = new Map(
+  Object.entries({
+    kiero: 'quiero',
+    qiero: 'quiero',
+    saver: 'saber',
+    sita: 'cita',
+    bale: 'vale',
+    kuanto: 'cuanto',
+    limpiesa: 'limpieza',
+    targeta: 'tarjeta',
+    mnn: 'manana',
+    oy: 'hoy',
+    dnd: 'donde',
+    pal: 'para el',
+    campito: 'cupo',
+    campo: 'cupo',
+    cupito: 'cupo',
+    apartar: 'reservar',
+    agendarme: 'agendar',
+  }),
+);
+
+export function interpretQuery(text: string) {
+  return text.replace(/[a-z]+/g, (word) => {
+    if (/^h*o+l+(?:a+|i+s*)$/.test(word)) return 'hola';
+    const compact = word.replace(/([a-z])\1{2,}/g, '$1');
+    return variants.get(compact) ?? compact;
+  });
+}
+
+export function isGreeting(query: string) {
+  return (
+    query === 'hola' ||
+    /^(?:hola )?(?:buenas(?: tardes| noches)?|buenos dias|buen dia)$/.test(
+      query,
+    )
+  );
+}
+
 // En WhatsApp solo compartimos términos de un vocabulario administrativo y público.
 // Los nombres de contacto, identificadores, historial y texto original quedan en Nest.
 export function publicTerms(text: string, publicData: string[]) {
@@ -17,6 +57,7 @@ export function publicTerms(text: string, publicData: string[]) {
     normalize(
       [
         'hola buenas buenos dias tardes noches saludo gracias adios quiero quisiera necesito me pueden ayudar informacion servicios ofrecen tienen hacen catalogo precio precios costo cuesta cuesta cuanto vale cobran dura duracion minutos disponibilidad disponibles libre libres cita turno reservar agendar sacar dia fecha hora horario horarios hoy manana lunes martes miercoles jueves viernes sabado domingo si no hay lugar dejar carro auto estacionar parqueo estacionamiento pago pagos tarjeta efectivo direccion ubicacion donde queda llegar atienden abren cierran telefono contacto',
+        'saber cupo cupos tenes para el por pasado puedo una un de con sale limpieza sacar sacarme muela extraccion brackets frenillos ortodoncia ponerme aceptan estan ubicados cambiar cancelar reprogramar podre ir',
         ...publicData,
       ].join(' '),
     ).split(' '),
@@ -50,19 +91,31 @@ export function bookingIndex(text: string, names: string[]) {
     return matches[0].index;
 }
 
+const weekdays = [
+  'domingo',
+  'lunes',
+  'martes',
+  'miercoles',
+  'jueves',
+  'viernes',
+  'sabado',
+];
+
+// Solo durante una consulta de horarios. Nunca corregir horas o confirmaciones.
+export function weekdayReply(query: string) {
+  const match = query.match(
+    /^(?:(?:no te digo|no digo|mejor|perdon|quise decir) )?(?:(?:para|digo|el|dia) )*([a-z]+)(?: por favor)?$/,
+  );
+  if (!match) return;
+  const word = match[1];
+  return weekdays.includes(word) ? word : undefined;
+}
+
 export function requestDate(text: string, zone: string) {
   const now = localClock(zone)(new Date()).date;
   const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
   if (explicit) return explicit;
-  const day = [
-    'domingo',
-    'lunes',
-    'martes',
-    'miercoles',
-    'jueves',
-    'viernes',
-    'sabado',
-  ].findIndex((d) => text.split(' ').includes(d));
+  const day = weekdays.findIndex((d) => text.split(' ').includes(d));
   let offset: number;
   if (/\bhoy\b/.test(text)) offset = 0;
   else if (/\bmanana\b/.test(text.replace(/\b(?:por|en|de) la manana\b/g, '')))

@@ -68,6 +68,39 @@ describe('Atención automática de WhatsApp', () => {
       transferir_recepcion: false,
     });
   });
+  it('recupera la pregunta de fecha tras una respuesta sin información', async () => {
+    const now = new Date();
+    const question = 'Ortodoncia. ¿Para qué día querés consultar los horarios?';
+    const sent = { remitente: 'IA', fecha_mensaje: now, estado: 'LEIDO' };
+    const received = {
+      remitente: 'CONTACTO',
+      fecha_mensaje: now,
+      estado: 'RECIBIDO',
+    };
+    tx.configuracionIA.findFirst.mockResolvedValue({
+      activo: true,
+      mensaje_sin_respuesta: 'Sin información',
+    });
+    tx.conversacion.findUnique.mockResolvedValue({
+      telefono: '50588887777',
+      paciente_id: 'p',
+      ultimo_mensaje_cliente_en: now,
+      mensajes: [
+        {
+          ...received,
+          id: 'in',
+          contenido: 'No te digo para digo para el martes',
+        },
+        { ...sent, id: 'fallback', contenido: 'Sin información' },
+        { ...received, id: 'typo', contenido: 'Mates?' },
+        { ...sent, id: 'q', contenido: question },
+      ],
+    });
+    await bot.reply('chat', 'in');
+    expect(answer.mock.calls[0][1]).toBe(question);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(reserve).not.toHaveBeenCalled();
+  });
   it.each(['vigente', 'vencida', 'humano', 'otro tema'])(
     'reintento de reserva con contexto %s',
     async (scenario) => {

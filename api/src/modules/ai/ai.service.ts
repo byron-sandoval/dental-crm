@@ -15,10 +15,13 @@ import {
 } from '../appointments/appointment-slots.service';
 import {
   normalize,
+  interpretQuery,
+  isGreeting,
   bookingIndex,
   describe,
   publicTerms,
   requestDate,
+  weekdayReply,
   missingOffer,
   reservationTime,
 } from './dialogue';
@@ -132,6 +135,14 @@ export class AiService {
     const transfer = () => say(settings.mensaje_transferencia, true);
     const unknown = () => say(settings.mensaje_sin_respuesta);
     const text = normalize(message);
+    const query = interpretQuery(text);
+    const welcome = () =>
+      say(
+        welcomeTemplate(settings.mensaje_bienvenida).replaceAll(
+          '{{nombre_asistente}}',
+          () => settings.nombre_asistente,
+        ),
+      );
     if (
       (previous === settings.mensaje_sin_respuesta ||
         previous.endsWith(receptionQuestion)) &&
@@ -140,7 +151,10 @@ export class AiService {
       return transfer();
     if (
       /\b(recepcion|recepcionista|humano|humana|persona|agente|urgencia|emergencia|sangrado|duele|dolor|medicamento|diagnostico|receta|cancelar|reprogramar|cambiar cita)\b/.test(
-        text,
+        query,
+      ) ||
+      /\b(cambiar (?:mi |la )?cita|no (?:voy a poder|podre|puedo) (?:ir|llegar|asistir))\b/.test(
+        query,
       )
     )
       return transfer();
@@ -156,6 +170,7 @@ export class AiService {
     }
     if (chat && !settings.disponible_24h && !(await this.slots.openNow()))
       return say(settings.mensaje_fuera_horario);
+    if (isGreeting(query)) return welcome();
     const [catalog, clinic, knowledge] = await Promise.all([
       this.services.list({ activo: true, page: 1, limit: 100 }),
       this.repo.currency(),
@@ -190,7 +205,10 @@ export class AiService {
       /^(?:tenes |tienen |hay |quiero |para )?(?:otro dia|otra fecha)$/.test(
         text,
       );
-    let date = clinic?.zona_horaria && requestDate(text, clinic.zona_horaria);
+    const weekday = context && weekdayReply(query);
+    let date =
+      clinic?.zona_horaria &&
+      requestDate(weekday ?? query, clinic.zona_horaria);
     const dates = context && previousDates(previous, context.nombre, year);
     if (context && dates) {
       const selected = pickDate(text, dates, year);
@@ -303,17 +321,18 @@ export class AiService {
     const followup =
       context &&
       (date || /^(si|si por favor|dale|claro|por favor)$/.test(text));
-    const terms = chat
-      ? publicTerms(message, [...questions, ...names])
-      : message;
-    if (!terms && !followup) return unknown();
+    const terms = chat ? publicTerms(query, [...questions, ...names]) : query;
+    if (!terms && !followup)
+      return context && previous.includes('¿Para qué día')
+        ? say(datePrompt(context.nombre))
+        : unknown();
     const requestedIndex =
       context && (more || (booking?.confirm && no))
         ? catalog.data.indexOf(context)
-        : bookingIndex(text, names);
+        : bookingIndex(query, names);
     const continuedIndex =
       followup &&
-      text
+      (weekday ?? query)
         .split(' ')
         .every((word) =>
           /^(si|para|el|por|favor|dia|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana|pasado|dale|claro|\d{4}-\d{2}-\d{2})$/.test(
@@ -322,13 +341,20 @@ export class AiService {
         )
         ? catalog.data.indexOf(context)
         : undefined;
-    const index = requestedIndex ?? continuedIndex;
+    const exact = catalog.data.filter(
+      (item) => normalize(item.nombre) === text,
+    );
+    const index =
+      requestedIndex ??
+      continuedIndex ??
+      (exact.length === 1 ? catalog.data.indexOf(exact[0]) : undefined);
     const action =
       index !== undefined
         ? {
             indice: index,
             apertura: '¡Claro!',
-            disponibilidad: true,
+            disponibilidad:
+              requestedIndex !== undefined || continuedIndex !== undefined,
           }
         : await this.gemini.selectAction(
             terms,
@@ -337,13 +363,7 @@ export class AiService {
             context?.nombre,
           );
     if (action === 'recepcion') return transfer();
-    if (action === 'bienvenida')
-      return say(
-        welcomeTemplate(settings.mensaje_bienvenida).replaceAll(
-          '{{nombre_asistente}}',
-          () => settings.nombre_asistente,
-        ),
-      );
+    if (action === 'bienvenida') return welcome();
     if (typeof action === 'number')
       return say(active[action]?.respuesta ?? settings.mensaje_sin_respuesta);
     if (!action || typeof action !== 'object') return unknown();
