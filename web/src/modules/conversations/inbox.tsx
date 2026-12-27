@@ -1,16 +1,11 @@
 "use client";
 import { useCallback, useState } from "react";
-import {
-  MessageSquare,
-  RefreshCw,
-  Search,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { MessageSquare, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { initials } from "@/lib/names";
 import { inbox } from "./actions";
 import {
   filters,
+  chatName,
   limit,
   phone,
   status,
@@ -39,36 +34,29 @@ export function Inbox({
   const result = useRefresh(load, revision);
   const list = result?.data;
   return (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Conversaciones
-          </h1>
-          <p className="subtitle">WhatsApp de la clínica</p>
+    <div className="@container -my-1 flex h-[calc(100dvh-5.5rem)] min-h-104 flex-col gap-3 sm:-my-3 xl:-my-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="mr-auto text-xl font-semibold tracking-tight">
+          Conversaciones
+        </h1>
+        <div className="flex w-full gap-1 overflow-x-auto whitespace-nowrap @min-[56rem]:w-auto">
+          {(Object.keys(filters) as Filter[]).map((key) => (
+            <button
+              key={key}
+              className={filter === key ? "primary" : "control"}
+              aria-pressed={filter === key}
+              onClick={() => {
+                choose(key);
+                go(1);
+                select(undefined);
+              }}
+            >
+              {filters[key]}
+            </button>
+          ))}
         </div>
-        <button className="control" onClick={refresh}>
-          <RefreshCw size={16} />
-          Actualizar
-        </button>
       </div>
-      <div className="flex flex-wrap gap-1">
-        {(Object.keys(filters) as Filter[]).map((key) => (
-          <button
-            key={key}
-            className={filter === key ? "primary" : "control"}
-            aria-pressed={filter === key}
-            onClick={() => {
-              choose(key);
-              go(1);
-              select(undefined);
-            }}
-          >
-            {filters[key]}
-          </button>
-        ))}
-      </div>
-      <div className="card grid h-[clamp(480px,calc(100dvh-255px),850px)] min-w-0 grid-rows-1 overflow-hidden md:grid-cols-[minmax(260px,32%)_minmax(0,1fr)]">
+      <div className="card grid min-h-0 min-w-0 flex-1 grid-rows-1 overflow-hidden md:grid-cols-[minmax(260px,32%)_minmax(0,1fr)]">
         <aside
           className={
             "min-h-0 flex-col border-line md:flex md:border-r " +
@@ -105,40 +93,39 @@ export function Inbox({
             ) : list && !list.total ? (
               <p className="empty">Sin conversaciones para esta selección.</p>
             ) : (
-              list?.data.map((c) => (
-                <button
-                  key={c.id}
-                  aria-pressed={id === c.id}
-                  className="flex w-full items-center gap-3 p-4 text-left text-sm hover:bg-canvas aria-pressed:bg-tint"
-                  onClick={() => select(c.id)}
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint font-semibold text-brand">
-                    {c.nombre_contacto ? (
-                      initials(c.nombre_contacto)
-                    ) : (
-                      <MessageSquare size={17} />
+              list?.data.map((c) => {
+                const name = chatName(c);
+                return (
+                  <button
+                    key={c.id}
+                    aria-pressed={id === c.id}
+                    className="flex w-full items-center gap-3 p-4 text-left text-sm hover:bg-canvas aria-pressed:bg-tint"
+                    onClick={() => select(c.id)}
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint font-semibold text-brand">
+                      {name ? initials(name) : <MessageSquare size={17} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {name || c.telefono}
+                      </span>
+                      <span className="text-xs text-muted">{status(c)}</span>
+                    </span>
+                    {c.ultimo_mensaje_en && (
+                      <span className="text-xs text-muted">
+                        {new Date(c.ultimo_mensaje_en).toLocaleDateString(
+                          "es-NI",
+                          {
+                            day: "numeric",
+                            month: "short",
+                            timeZone: viewer.zone,
+                          },
+                        )}
+                      </span>
                     )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">
-                      {c.nombre_contacto || c.telefono}
-                    </span>
-                    <span className="text-xs text-muted">{status(c)}</span>
-                  </span>
-                  {c.ultimo_mensaje_en && (
-                    <span className="text-xs text-muted">
-                      {new Date(c.ultimo_mensaje_en).toLocaleDateString(
-                        "es-NI",
-                        {
-                          day: "numeric",
-                          month: "short",
-                          timeZone: viewer.zone,
-                        },
-                      )}
-                    </span>
-                  )}
-                </button>
-              ))
+                  </button>
+                );
+              })
             )}
           </div>
           {list && valid && (
@@ -183,6 +170,6 @@ export function Inbox({
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
