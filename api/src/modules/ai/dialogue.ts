@@ -64,10 +64,10 @@ export function requestDate(text: string, zone: string) {
     'sabado',
   ].findIndex((d) => text.split(' ').includes(d));
   let offset: number;
-  if (day >= 0) offset = (day - now.getUTCDay() + 7) % 7 || 7;
-  else if (/\bhoy\b/.test(text)) offset = 0;
-  else if (/\bmanana\b/.test(text) && !/(por|en|de) la manana/.test(text))
+  if (/\bhoy\b/.test(text)) offset = 0;
+  else if (/\bmanana\b/.test(text.replace(/\b(?:por|en|de) la manana\b/g, '')))
     offset = text.includes('pasado manana') ? 2 : 1;
+  else if (day >= 0) offset = (day - now.getUTCDay() + 7) % 7 || 7;
   else return;
   now.setUTCDate(now.getUTCDate() + offset);
   return now.toISOString().slice(0, 10);
@@ -76,7 +76,8 @@ export function requestDate(text: string, zone: string) {
 export function describe(item: ServiceResponseDto, currency?: string) {
   if (item.tipo_precio === 'DESDE' && item.precio != null && currency) {
     const amount = item.precio.toLocaleString('en-US');
-    const minimum = currency === 'NIO' ? 'C$' + amount : amount + ' ' + currency;
+    const minimum =
+      currency === 'NIO' ? 'C$' + amount : amount + ' ' + currency;
     return `🦷 ${item.nombre}: desde ${minimum}. Duración: ${item.duracion_minutos} minutos. El costo final dependerá de la valoración del odontólogo.`;
   }
   let price = 'el precio se define tras una valoración';
