@@ -54,6 +54,13 @@ export class PatientsRepository {
     };
   }
 
+  names(ids: string[], ownerId: string | null) {
+    return this.db.paciente.findMany({
+      where: { ...this.scope(ownerId), id: { in: ids }, activo: true },
+      select: { id: true, nombres: true, apellidos: true },
+    });
+  }
+
   async list(
     { activo, page, limit, search }: ListPatientsDto,
     ownerId: string | null,

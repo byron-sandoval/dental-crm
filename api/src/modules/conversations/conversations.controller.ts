@@ -51,8 +51,11 @@ export class ConversationsController {
     description: 'Requiere read:conversations.',
   })
   @ApiOkResponse({ type: ConversationsPageDto })
-  list(@Query() query: ListConversationsDto) {
-    return this.chats.list(query);
+  list(
+    @Query() query: ListConversationsDto,
+    @Req() req: { user: AuthenticatedUser },
+  ) {
+    return this.chats.list(query, req.user);
   }
   @Get(':id')
   @Permissions(['read:conversations'])
@@ -64,8 +67,11 @@ export class ConversationsController {
   @ApiNotFoundResponse({
     description: 'Conversación o paciente no encontrado.',
   })
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.chats.get(id);
+  get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: AuthenticatedUser },
+  ) {
+    return this.chats.detail(id, req.user);
   }
   @Get(':id/messages')
   @Permissions(['read:conversations'])

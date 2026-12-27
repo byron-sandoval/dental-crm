@@ -34,6 +34,16 @@ export class PatientsService {
     return user.permissions.includes('read:all-patients') ? null : user.id;
   }
 
+  async names(ids: string[], user: AuthenticatedUser) {
+    const names = new Map<string, string>();
+    if (!ids.length || !user.permissions.includes('read:patients'))
+      return names;
+    const patients = await this.patients.names(ids, this.ownerId(user));
+    for (const p of patients)
+      names.set(p.id, [p.nombres, p.apellidos].join(' ').trim());
+    return names;
+  }
+
   async list(
     query: ListPatientsDto,
     user: AuthenticatedUser,
