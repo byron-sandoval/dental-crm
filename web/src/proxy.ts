@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { auth0 } from "./lib/auth0";
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/agenda") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/citas";
+    return NextResponse.redirect(url);
+  }
   if (
     [
       "/",

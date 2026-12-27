@@ -71,10 +71,9 @@ export function Dashboard({
     if (title === "Pacientes") return router.push("/pacientes");
     if (title === "Asistente virtual") return router.push("/asistente");
     if (title === "Excepciones y bloqueos") return router.push("/excepciones");
-    if (settings && ["Dashboard", "Agenda"].includes(title))
-      return router.push(title === "Dashboard" ? "/" : "/#agenda");
+    if (settings && title === "Dashboard") return router.push("/");
     if (title === "Dashboard") window.scrollTo({ top: 0 });
-    else if (title === "Agenda")
+    else if (title === "Citas visibles")
       document.getElementById("agenda")?.scrollIntoView();
     else setPanel({ title });
   };

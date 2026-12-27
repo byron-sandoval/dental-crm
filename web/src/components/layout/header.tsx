@@ -116,7 +116,7 @@ export function Header({
               value={search}
               onChange={(e) => {
                 filter(e.target.value);
-                select("Agenda");
+                select("Citas visibles");
               }}
             />
             <kbd className="hidden rounded border border-line bg-paper px-1.5 text-xs md:block">

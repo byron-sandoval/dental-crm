@@ -11,11 +11,12 @@ import type { Query } from "@/modules/dashboard/queries";
 
 async function Content({ searchParams }: Props) {
   let data, schedule;
+  const query = await searchParams;
   try {
     const { permissions } = await session();
     if (!permissions.includes("read:appointments")) throw new ApiError(403);
-    data = await loadDashboard(await searchParams, true);
-    schedule = await loadVisits(data, (await searchParams).vista);
+    data = await loadDashboard(query, true);
+    schedule = await loadVisits(data, query.vista ?? "semana");
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) redirect("/auth/login");
     return (
@@ -36,6 +37,7 @@ async function Content({ searchParams }: Props) {
       <Appointments
         key={data.date + schedule.mode}
         {...schedule}
+        listView={query.formato === "lista"}
         permissions={data.permissions}
         zone={data.clinic.zone}
         date={data.date}

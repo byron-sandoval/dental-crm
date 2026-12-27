@@ -3,7 +3,6 @@ import {
   Bot,
   CalendarDays,
   CalendarOff,
-  ClipboardList,
   Clock,
   Layers,
   LayoutDashboard,
@@ -24,8 +23,7 @@ const groups = [
     "Principal",
     [
       ["Dashboard", LayoutDashboard, "read:dashboard"],
-      ["Agenda", CalendarDays, "read:appointments"],
-      ["Citas", ClipboardList, "read:appointments"],
+      ["Citas", CalendarDays, "read:appointments"],
       ["Pacientes", Users, "read:patients"],
     ],
   ],
@@ -71,7 +69,7 @@ export function Sidebar({
   close,
   select,
 }: Props) {
-  const active = activePage ?? (data.stats ? "Dashboard" : "Agenda");
+  const active = activePage ?? (data.stats ? "Dashboard" : "Citas");
   return (
     <div className="flex h-full flex-col bg-paper">
       <div
