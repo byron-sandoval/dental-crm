@@ -34,10 +34,11 @@ export function Appointments({
   const [term, search] = useState("");
   const [dentist, choose] = useState("");
   const [service, pick] = useState("");
-  const [state, filter] = useState("");
+  const pending = mode === "pendientes-hoy" || mode === "proximas";
+  const [state, filter] = useState(pending ? "PENDIENTE" : "");
   const [selected, open] = useState<Appointment>();
   const [notice, setNotice] = useState("");
-  const go = (fecha: string, vista = mode) => {
+  const go = (fecha: string, vista: string = mode) => {
     if (fecha)
       start(() =>
         router.push("/citas?" + new URLSearchParams({ fecha, vista }), {
@@ -66,7 +67,11 @@ export function Appointments({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Citas</h1>
           <p className="subtitle">
-            Consultá y gestioná la agenda de la clínica.
+            {mode === "proximas"
+              ? "Citas pendientes de próximos días"
+              : pending
+                ? "Citas pendientes de hoy"
+                : "Consultá y gestioná la agenda de la clínica."}
           </p>
         </div>
         <div className="flex gap-1 rounded-xl bg-tint p-1">
@@ -85,30 +90,38 @@ export function Appointments({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          className="icon"
-          aria-label="Período anterior"
-          onClick={() => go(previous)}
-        >
-          <ChevronLeft size={17} />
-        </button>
-        <input
-          className="control"
-          aria-label="Fecha de consulta"
-          type="date"
-          value={date}
-          onChange={(e) => go(e.target.value)}
-        />
-        <button
-          className="icon"
-          aria-label="Período siguiente"
-          onClick={() => go(next)}
-        >
-          <ChevronRight size={17} />
-        </button>
-        <button className="control" onClick={() => go(today)}>
-          Hoy
-        </button>
+        {pending ? (
+          <button className="control" onClick={() => go(today, "dia")}>
+            Volver a la agenda
+          </button>
+        ) : (
+          <>
+            <button
+              className="icon"
+              aria-label="Período anterior"
+              onClick={() => go(previous)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <input
+              className="control"
+              aria-label="Fecha de consulta"
+              type="date"
+              value={date}
+              onChange={(e) => go(e.target.value)}
+            />
+            <button
+              className="icon"
+              aria-label="Período siguiente"
+              onClick={() => go(next)}
+            >
+              <ChevronRight size={17} />
+            </button>
+            <button className="control" onClick={() => go(today)}>
+              Hoy
+            </button>
+          </>
+        )}
         {busy && (
           <LoaderCircle
             className="animate-spin text-brand"
@@ -157,6 +170,7 @@ export function Appointments({
         <select
           className="field"
           aria-label="Estado"
+          disabled={pending}
           value={state}
           onChange={(e) => filter(e.target.value)}
         >
@@ -173,7 +187,7 @@ export function Appointments({
           {notice}
         </p>
       )}
-      {mode !== "dia" && (
+      {!pending && mode !== "dia" && (
         <div className="card grid grid-cols-7 gap-1 p-2">
           {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((s) => (
             <span key={s} className="py-2 text-center text-xs text-muted">

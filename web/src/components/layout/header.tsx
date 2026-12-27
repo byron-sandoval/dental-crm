@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   Bell,
@@ -13,12 +14,52 @@ import {
 import { initials } from "@/lib/names";
 import type { Controls } from "@/modules/dashboard/types";
 import { profileRoles } from "@/modules/users/actions";
+import { readNotifications } from "@/modules/dashboard/notifications";
+
+function useNotifications({ stats, notifications }: Controls["data"]) {
+  const [latest, setLatest] = useState<{
+    stats: typeof stats;
+    pending: number;
+    upcoming: number;
+    chats: number;
+  }>();
+  useEffect(() => {
+    if (!stats) return;
+    let active = true;
+    let loading = false;
+    async function refresh() {
+      if (loading || document.hidden) return;
+      loading = true;
+      try {
+        const counts = await readNotifications();
+        if (active) setLatest({ stats, ...counts });
+      } catch {
+        // Conservá el último conteo hasta el próximo intento.
+      } finally {
+        loading = false;
+      }
+    }
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [stats]);
+  return latest && latest.stats === stats
+    ? latest
+    : (notifications ?? {
+        pending: 0,
+        upcoming: 0,
+        chats: stats?.conversaciones_pendientes ?? 0,
+      });
+}
 
 export function Header({
   settings = false,
   data,
   select,
-  change,
   search,
   filter,
   open,
@@ -48,9 +89,9 @@ export function Header({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  const pending =
-    data.days === "1" ? (data.stats?.periodo.por_estado.PENDIENTE ?? 0) : 0;
-  const chats = data.stats?.conversaciones_pendientes ?? 0;
+  const router = useRouter();
+  const { pending, upcoming, chats } = useNotifications(data);
+  const total = pending + upcoming + chats;
   const create = [
     "create:appointments",
     "read:dentists",
@@ -88,29 +129,31 @@ export function Header({
         <Menu.Root>
           <Menu.Trigger className="icon relative" aria-label="Notificaciones">
             <Bell size={17} />
-            {pending + chats > 0 && (
-              <span className="badge absolute -top-2 -right-1">
-                {pending + chats}
-              </span>
+            {total > 0 && (
+              <span className="badge absolute -top-2 -right-1">{total}</span>
             )}
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content
               align="end"
               sideOffset={10}
-              className="card z-30 w-64 p-3 shadow-xl"
+              className="card z-30 w-80 max-w-[95vw] p-3 shadow-xl"
             >
               <Menu.Label className="p-2 font-semibold">Por atender</Menu.Label>
               {pending > 0 && (
                 <Menu.Item
                   className="nav-item cursor-pointer"
-                  onSelect={() => {
-                    change({ estado: "PENDIENTE", pagina: "" });
-                    if (settings) return;
-                    select("Agenda");
-                  }}
+                  onSelect={() => router.push("/citas?vista=pendientes-hoy")}
                 >
-                  Citas pendientes del día ({pending})
+                  Citas pendientes de hoy ({pending})
+                </Menu.Item>
+              )}
+              {upcoming > 0 && (
+                <Menu.Item
+                  className="nav-item cursor-pointer"
+                  onSelect={() => router.push("/citas?vista=proximas")}
+                >
+                  Pendientes de próximos días ({upcoming})
                 </Menu.Item>
               )}
               {chats > 0 && (
@@ -121,12 +164,8 @@ export function Header({
                   Chats en espera ({chats})
                 </Menu.Item>
               )}
-              {!pending && !chats && (
-                <p className="p-2 text-muted">
-                  {data.days === "1"
-                    ? "Sin avisos pendientes."
-                    : "Elegí un día para ver citas pendientes."}
-                </p>
+              {!total && (
+                <p className="p-2 text-muted">Sin avisos pendientes.</p>
               )}
             </Menu.Content>
           </Menu.Portal>
