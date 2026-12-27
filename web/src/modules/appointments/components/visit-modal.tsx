@@ -9,7 +9,6 @@ import { states } from "../types";
 
 const labels = {
   CONFIRMADA: "Confirmar cita",
-  EN_ESPERA: "Registrar llegada",
   EN_ATENCION: "Iniciar atención",
   COMPLETADA: "Completar cita",
   AUSENTE: "Marcar inasistencia",
@@ -66,8 +65,11 @@ export function VisitModal({
   const upcoming = ["PENDIENTE", "CONFIRMADA"].includes(row.estado);
   if (permissions.includes("update:appointments")) {
     if (row.estado === "PENDIENTE") possible.push("CONFIRMADA");
-    if (upcoming && row.day === today) possible.push("EN_ESPERA");
-    if (row.estado === "EN_ESPERA") possible.push("EN_ATENCION");
+    if (
+      (row.estado === "CONFIRMADA" && row.day === today) ||
+      row.estado === "EN_ESPERA"
+    )
+      possible.push("EN_ATENCION");
     if (row.estado === "EN_ATENCION") possible.push("COMPLETADA");
     if (upcoming && new Date(row.fecha_inicio) <= new Date())
       possible.push("AUSENTE");
