@@ -7,7 +7,6 @@ import { motion, MotionConfig } from "framer-motion";
 import type { Controls } from "@/modules/dashboard/types";
 import type { DashboardData } from "@/modules/dashboard/queries";
 import { CalendarDays } from "lucide-react";
-import { confirmVisit } from "@/modules/appointments/actions";
 import { Header } from "@/components/layout/header";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Agenda } from "./agenda";
@@ -34,7 +33,6 @@ export function Dashboard({
   const [search, filter] = useState("");
   const [panel, setPanel] = useState<{
     title: string;
-    visit?: string;
   }>();
   const [notice, notify] = useState("");
   useEffect(() => {
@@ -81,13 +79,6 @@ export function Dashboard({
     setPanel(undefined);
     notify(message);
   };
-  const run = (action: () => Promise<string | null>, message: string) =>
-    start(async () => {
-      const error = await action().catch(
-        () => "Verificá el resultado antes de volver a intentarlo.",
-      );
-      complete(error ?? message);
-    });
   const sidebar = {
     activePage:
       activePage ?? (settings ? "Configuración de la clínica" : undefined),
@@ -107,7 +98,6 @@ export function Dashboard({
       : data.hour < 18
         ? "Buenas tardes"
         : "Buenas noches";
-  const visit = data.rows.find((r) => r.id === panel?.visit);
   function content(title: string) {
     switch (title) {
       case "Mi perfil":
@@ -124,30 +114,6 @@ export function Dashboard({
       case "Nueva cita":
         return (
           <NewVisit data={data} done={() => complete("Cita registrada.")} />
-        );
-      case "Confirmar cita":
-        return (
-          visit && (
-            <>
-              <p>
-                ¿Confirmás la cita de {visit.patient} para el {date} a las{" "}
-                {new Date(visit.start).toLocaleTimeString("es-NI", {
-                  timeZone: clinic.zone,
-                  timeStyle: "short",
-                })}
-                ?
-              </p>
-              <button
-                className="primary mt-6"
-                disabled={busy}
-                onClick={() =>
-                  run(() => confirmVisit(visit.id), "Cita confirmada.")
-                }
-              >
-                Confirmar cita
-              </button>
-            </>
-          )
         );
       case "Recordatorios":
         return (
@@ -324,12 +290,7 @@ export function Dashboard({
                     </section>
                   </>
                 )}
-                <Agenda
-                  {...{ data, change, select, busy, search }}
-                  confirm={(visit) =>
-                    setPanel({ title: "Confirmar cita", visit })
-                  }
-                />
+                <Agenda {...{ data, change, select, search }} />
               </>
             )}
           </motion.main>

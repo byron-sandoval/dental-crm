@@ -155,7 +155,7 @@ export function Charts({
             <AreaChart data={series} margin={{ left: -24, right: 12, top: 8 }}>
               <defs>
                 <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#6366f1" stopOpacity={0.22} />
+                  <stop offset="0" stopColor="#6366f1" stopOpacity={0.24} />
                   <stop offset="1" stopColor="#6366f1" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
@@ -186,24 +186,25 @@ export function Charts({
                 }}
               />
               <Area
+                type="monotone"
                 name="Programadas"
                 dataKey="total"
                 fill="url(#area)"
                 stroke="var(--brand)"
-                strokeWidth={2.5}
-                dot={
-                  range === "7"
-                    ? { r: 4, fill: "var(--brand)", stroke: "var(--paper)" }
-                    : false
-                }
+                strokeWidth={3}
+                dot={false}
+                activeDot={{ r: 4, fill: "var(--brand)", stroke: "var(--paper)" }}
                 isAnimationActive={false}
               />
               <Area
+                type="monotone"
                 name="Completadas"
                 dataKey="completadas"
                 fill="none"
                 stroke="#14b8a6"
-                strokeWidth={2}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 4, fill: "#14b8a6", stroke: "var(--paper)" }}
                 isAnimationActive={false}
               />
             </AreaChart>

@@ -34,15 +34,6 @@ export async function createVisit(input: Booking, chatId?: string) {
   if (!issue) revalidatePath("/citas");
   return issue;
 }
-export async function confirmVisit(id: string) {
-  const issue = await save(
-    "/appointments/" + z.uuid().parse(id) + "/status",
-    { estado: "CONFIRMADA" },
-    "PATCH",
-  );
-  if (!issue) revalidatePath("/citas");
-  return issue;
-}
 
 const invalidTime = "La hora seleccionada no existe en esta zona horaria.";
 async function localTime(fecha: string, hora: string) {
