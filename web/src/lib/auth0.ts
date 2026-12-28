@@ -1,7 +1,25 @@
 import "server-only";
 import { Auth0Client } from "@auth0/nextjs-auth0/server";
+import { NextResponse } from "next/server";
 
 export const auth0 = new Auth0Client({
+  async onCallback(error, context) {
+    const base = new URL(process.env.APP_BASE_URL!);
+    if (error) {
+      const page = new URL("/error", base);
+      if (error.code === "invalid_state" || error.code === "missing_state") {
+        page.searchParams.set("error", "invalid_state");
+      }
+      return NextResponse.redirect(page, {
+        headers: {
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
+    }
+    const target = new URL(context.returnTo || "/", base);
+    return NextResponse.redirect(target.origin === base.origin ? target : base);
+  },
   authorizationParameters: {
     audience: process.env.AUTH0_AUDIENCE,
     scope: [
