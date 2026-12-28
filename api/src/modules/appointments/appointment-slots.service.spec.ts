@@ -64,6 +64,25 @@ describe('Horarios para el asistente', () => {
       },
     ]);
   });
+  it('reprograma con el mismo odontólogo sin ofrecer la hora original, citas ocupadas ni bloqueos', async () => {
+    const times = await slots.rescheduleTimes(
+      {
+        id: 'original',
+        paciente_id: 'p',
+        servicio_id: 's',
+        odontologo_id: 'd',
+        fecha_inicio: new Date('2027-01-04T14:00Z'),
+      },
+      '2027-01-04',
+    );
+    expect(times).toEqual(['10:00']);
+    expect(
+      db.odontologoServicio.findMany.mock.lastCall?.[0].where.odontologo_id,
+    ).toBe('d');
+    expect(db.cita.findMany.mock.lastCall?.[0].where.id).toEqual({
+      not: 'original',
+    });
+  });
   afterEach(() => {
     jest.useRealTimers();
   });
