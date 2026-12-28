@@ -58,6 +58,25 @@ export class DashboardRepository {
     return this.db.paciente.count({ where: { activo: true } });
   }
 
+  async pendingVisits(zone: string, date: string, owner: string | null) {
+    const scope =
+      owner === null
+        ? Prisma.empty
+        : Prisma.sql`AND odontologo_id IN (SELECT id FROM odontologos WHERE activo AND usuario_id = ${owner}::uuid)`;
+    const tomorrow = Prisma.sql`((${date}::date + 1)::timestamp AT TIME ZONE ${zone})`;
+    const [row] = await this.db.$queryRaw<
+      { pending: number; upcoming: number }[]
+    >`
+      SELECT count(*) FILTER (WHERE fecha_inicio < ${tomorrow})::int AS pending,
+             count(*) FILTER (WHERE fecha_inicio >= ${tomorrow})::int AS upcoming
+      FROM citas
+      WHERE estado = 'PENDIENTE'
+        AND fecha_inicio >= (${date}::date::timestamp AT TIME ZONE ${zone})
+        ${scope}
+    `;
+    return row;
+  }
+
   pendingChats() {
     return this.db.conversacion.count({
       where: { estado: 'PENDIENTE_HUMANO' },

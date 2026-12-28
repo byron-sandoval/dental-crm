@@ -15,8 +15,9 @@ async function collect<T>(path: string) {
   }
 }
 export async function loadVisits(data: DashboardData, view: unknown) {
-  const mode = view === "mes" ? "mes" : view === "semana" ? "semana" : "dia";
-  const [y, m, d] = data.date.split("-").map(Number);
+  const pending = view === "pendientes-hoy" || view === "proximas";
+  const mode = pending || view === "mes" || view === "semana" ? view : "dia";
+  const [y, m, d] = (pending ? data.today : data.date).split("-").map(Number);
   const zone = data.clinic.zone;
   const day = (n: number) => new TZDate(y, m - 1, n, zone);
   const first =
@@ -34,15 +35,22 @@ export async function loadVisits(data: DashboardData, view: unknown) {
   const key = (n: number) => day(n).toISOString().slice(0, 10);
   const dates = Array.from({ length: count }, (_, i) => key(first + i));
   const params = new URLSearchParams({
-    desde: day(first).toISOString(),
-    hasta: day(first + count).toISOString(),
+    desde: day(mode === "proximas" ? d + 1 : first).toISOString(),
+    ...(mode === "proximas" ? {} : { hasta: day(first + count).toISOString() }),
+    ...(pending ? { estado: "PENDIENTE" } : {}),
   });
-  const [visits, services] = await Promise.all([
+  const [results, services] = await Promise.all([
     collect<Visit>("/appointments?" + params),
     data.permissions.includes("read:services")
       ? collect<{ id: string; nombre: string }>("/services?activo=true")
       : Array<{ id: string; nombre: string }>(),
   ]);
+  // La API también devuelve citas que empezaron antes de medianoche.
+  const visits = pending
+    ? results.filter(
+        (v) => new Date(v.fecha_inicio) >= day(mode === "proximas" ? d + 1 : d),
+      )
+    : results;
   if (
     data.permissions.includes("read:services") &&
     visits.some((v) => !services.some((s) => s.id === v.servicio_id))

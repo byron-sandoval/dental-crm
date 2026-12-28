@@ -433,6 +433,54 @@ describe('Appointments', () => {
     });
   });
 
+  it('records direct arrival and care together and cancels pending reminders', async () => {
+    jest.setSystemTime(start);
+    cita.findUnique.mockResolvedValue({ ...row, estado: 'CONFIRMADA' });
+    const result = await controller.status(staff, 'id', {
+      estado: 'EN_ATENCION',
+    });
+    expect(result).toMatchObject({
+      estado: 'EN_ATENCION',
+      llegada_en: start,
+      atencion_inicio: start,
+    });
+    expect(tx.historialCita.create).toHaveBeenCalledTimes(1);
+    expect(tx.historialCita.create.mock.calls[0][0].data).toMatchObject({
+      estado_anterior: 'CONFIRMADA',
+      estado_nuevo: 'EN_ATENCION',
+    });
+    expect(tx.recordatorio.updateMany).toHaveBeenCalledWith({
+      where: { cita_id: 'id', estado: 'PENDIENTE' },
+      data: { estado: 'CANCELADO' },
+    });
+  });
+
+  it('preserves the arrival time for an appointment already waiting', async () => {
+    jest.setSystemTime(start);
+    cita.findUnique.mockResolvedValue({
+      ...row,
+      estado: 'EN_ESPERA',
+      llegada_en: new Date(+start - 60000),
+    });
+    await controller.status(staff, 'id', { estado: 'EN_ATENCION' });
+    expect(cita.update.mock.calls[0][0].data).not.toHaveProperty('llegada_en');
+  });
+
+  it('requires confirmation and the local appointment day for direct care', async () => {
+    jest.setSystemTime(start);
+    await expect(
+      controller.status(staff, 'id', { estado: 'EN_ATENCION' }),
+    ).rejects.toThrow(ConflictException);
+    cita.findUnique.mockResolvedValue({ ...row, estado: 'CONFIRMADA' });
+    for (const time of ['2027-01-04T05:59:00Z', '2027-01-05T06:00:00Z']) {
+      jest.setSystemTime(new Date(time));
+      await expect(
+        controller.status(staff, 'id', { estado: 'EN_ATENCION' }),
+      ).rejects.toThrow(ConflictException);
+    }
+    expect(cita.update).not.toHaveBeenCalled();
+  });
+
   it('accepts early arrival only on the local appointment date', async () => {
     jest.setSystemTime(new Date('2027-01-04T05:59:00Z'));
     await expect(

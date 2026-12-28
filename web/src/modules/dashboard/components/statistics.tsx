@@ -38,26 +38,26 @@ export function Indicators({ stats, days }: { stats: Stats; days: string }) {
       value: p.total,
       caption: change(p.total, a.total),
       icon: CalendarCheck,
-      color: "text-indigo-600 bg-indigo-50",
+      color: "text-indigo-600 bg-indigo-50 dark:text-indigo-300 dark:bg-indigo-500/20",
     },
     {
       name: "Confirmadas",
       state: "CONFIRMADA",
       icon: CheckCircle2,
-      color: "text-green-700 bg-green-100",
+      color: "text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-500/15",
     },
     {
       name: "Pendientes",
       state: "PENDIENTE",
       icon: Clock3,
-      color: "text-amber-700 bg-amber-100",
+      color: "text-amber-700 bg-amber-100 dark:text-amber-400 dark:bg-amber-500/15",
     },
     {
       name: "Pacientes",
       value: stats.pacientes_activos,
       caption: "Activos en la clínica",
       icon: UserRoundPlus,
-      color: "text-teal-700 bg-teal-100",
+      color: "text-teal-700 bg-teal-100 dark:text-teal-300 dark:bg-teal-500/15",
     },
     {
       name: "Completadas",
@@ -67,13 +67,13 @@ export function Indicators({ stats, days }: { stats: Stats; days: string }) {
           ? "Sin tasa de asistencia"
           : stats.asistencia_porcentaje + "% de asistencia",
       icon: Sparkles,
-      color: "text-teal-700 bg-teal-100",
+      color: "text-teal-700 bg-teal-100 dark:text-teal-300 dark:bg-teal-500/15",
     },
     {
       name: "Canceladas",
       state: "CANCELADA",
       icon: XCircle,
-      color: "text-red-700 bg-red-100",
+      color: "text-red-700 bg-red-100 dark:text-red-400 dark:bg-red-500/15",
     },
   ] as const;
   return (
@@ -155,7 +155,7 @@ export function Charts({
             <AreaChart data={series} margin={{ left: -24, right: 12, top: 8 }}>
               <defs>
                 <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#6366f1" stopOpacity={0.22} />
+                  <stop offset="0" stopColor="#6366f1" stopOpacity={0.24} />
                   <stop offset="1" stopColor="#6366f1" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
@@ -186,24 +186,25 @@ export function Charts({
                 }}
               />
               <Area
+                type="monotone"
                 name="Programadas"
                 dataKey="total"
                 fill="url(#area)"
                 stroke="var(--brand)"
-                strokeWidth={2.5}
-                dot={
-                  range === "7"
-                    ? { r: 4, fill: "var(--brand)", stroke: "var(--paper)" }
-                    : false
-                }
+                strokeWidth={3}
+                dot={false}
+                activeDot={{ r: 4, fill: "var(--brand)", stroke: "var(--paper)" }}
                 isAnimationActive={false}
               />
               <Area
+                type="monotone"
                 name="Completadas"
                 dataKey="completadas"
                 fill="none"
                 stroke="#14b8a6"
-                strokeWidth={2}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 4, fill: "#14b8a6", stroke: "var(--paper)" }}
                 isAnimationActive={false}
               />
             </AreaChart>

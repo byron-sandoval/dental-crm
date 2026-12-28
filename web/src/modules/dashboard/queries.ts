@@ -1,4 +1,5 @@
 import "server-only";
+import { readNotifications } from "./notifications";
 import { TZDate } from "@date-fns/tz";
 import { z } from "zod";
 import { api, session } from "@/lib/api";
@@ -57,7 +58,7 @@ export async function loadDashboard(query: Query, settings = false) {
   });
   if (dentist) agendaQuery.set("odontologo_id", dentist);
   if (state) agendaQuery.set("estado", state);
-  const [stats, chart, dentists, services, visits, chats, ai] =
+  const [stats, chart, dentists, services, visits, chats, ai, notifications] =
     await Promise.all([
       summary(days),
       settings || range === days ? null : summary(range),
@@ -72,6 +73,7 @@ export async function loadDashboard(query: Query, settings = false) {
         ? api<Page<Chat>>("/conversations?limit=4")
         : null,
       has("read:ai") ? assistantSettings().catch(() => null) : null,
+      has("read:dashboard") ? readNotifications().catch(() => null) : null,
     ]);
   const doctors =
     dentists?.data.map((doc) => ({
@@ -123,6 +125,7 @@ export async function loadDashboard(query: Query, settings = false) {
     page,
     hour: now.getHours(),
     stats,
+    notifications,
     chart: chart ?? stats,
     doctors,
     rows,

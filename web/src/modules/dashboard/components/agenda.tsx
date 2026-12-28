@@ -1,24 +1,19 @@
 import {
   Bot,
-  Check,
   ChevronLeft,
   ChevronRight,
   MessageSquare,
 } from "lucide-react";
 import { initials } from "@/lib/names";
-import { states } from "@/modules/appointments/types";
+import { filterStates, states } from "@/modules/appointments/types";
 import type { Controls } from "@/modules/dashboard/types";
 
 export function Agenda({
   data,
   change,
   select,
-  confirm,
-  busy,
   search,
 }: Controls & {
-  confirm: (id: string) => void;
-  busy: boolean;
   search: string;
 }) {
   const time = (s: string) =>
@@ -56,7 +51,7 @@ export function Agenda({
             onChange={(e) => change({ estado: e.target.value, pagina: "" })}
           >
             <option value="">Todos los estados</option>
-            {Object.entries(states).map(([id, [name]]) => (
+            {filterStates.map(([id, [name]]) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -73,9 +68,8 @@ export function Agenda({
                   "Servicio",
                   "Odontólogo",
                   "Estado",
-                  "Acciones",
                 ].map((t) => (
-                  <th key={t} className="px-4 py-3 font-semibold last:text-center">
+                  <th key={t} className="px-4 py-3 font-semibold">
                     {t}
                   </th>
                 ))}
@@ -103,20 +97,6 @@ export function Agenda({
                         />
                         {label}
                       </span>
-                    </td>
-                    <td className="pr-3">
-                      {r.state === "PENDIENTE" &&
-                        data.permissions.includes("update:appointments") && (
-                          <button
-                            className="icon"
-                            disabled={busy}
-                            onClick={() => confirm(r.id)}
-                            title="Confirmar cita"
-                            aria-label={"Confirmar cita de " + r.patient}
-                          >
-                            <Check size={16} />
-                          </button>
-                        )}
                     </td>
                   </tr>
                 );

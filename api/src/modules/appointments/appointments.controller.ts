@@ -145,7 +145,7 @@ export class AppointmentsController {
   @ApiOperation({
     summary: 'Confirmar, registrar llegada, atención, finalización o ausencia',
     description:
-      'Requiere update:appointments. El flujo habitual es PENDIENTE, CONFIRMADA, EN_ESPERA, EN_ATENCION y COMPLETADA.',
+      'Requiere update:appointments. El flujo habitual es PENDIENTE, CONFIRMADA, EN_ATENCION y COMPLETADA. El inicio directo registra la llegada el día de la cita. EN_ESPERA sigue disponible para registrar la llegada por separado.',
   })
   @ApiOkResponse({ type: AppointmentResponseDto })
   @ApiConflictResponse({

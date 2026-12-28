@@ -3,7 +3,11 @@ import type { Suggestion } from "../appointments/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
+  EllipsisVertical,
+  Link2,
+  Unlink,
   ArrowLeft,
   Send,
   UserRound,
@@ -19,12 +23,13 @@ import { fullName } from "@/lib/names";
 import { changeChat, readThread } from "./actions";
 import {
   messageLimit,
+  chatName,
   reply,
   status,
   type Viewer,
   type Operation,
 } from "./types";
-import { useRefresh } from "./use-refresh";
+import { useRefresh } from "@/hooks/use-refresh";
 
 const senders = {
   IA: "Asistente",
@@ -158,6 +163,8 @@ export function Thread({
     now - Date.parse(chat.ultimo_mensaje_cliente_en) < 86400000;
   const human = chat.modo === "HUMANO" && mine;
   const locked = busy || !!result?.failed;
+  const canLink = editable && permissions.includes("read:patients");
+  const canClose = permissions.includes("close:conversations");
   const stamp = (s: string) =>
     new Date(s).toLocaleString("es-NI", {
       day: "numeric",
@@ -186,7 +193,7 @@ export function Thread({
   }
   return (
     <section className="flex min-h-0 min-w-0 flex-col">
-      <header className="space-y-3 border-b border-line p-3">
+      <header className="space-y-2 border-b border-line px-3 py-2">
         <div className="flex items-center gap-2">
           <button
             className="icon md:hidden"
@@ -197,7 +204,7 @@ export function Thread({
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-semibold">
-              {chat.nombre_contacto || "Contacto"}
+              {chatName(chat) || "Contacto"}
             </h2>
             <p className="text-xs text-muted">
               {chat.telefono} ·{" "}
@@ -274,27 +281,63 @@ export function Thread({
                   Agendar cita
                 </button>
               )}
-            {editable && permissions.includes("read:patients") && (
-              <button
-                className="control"
-                onClick={() =>
-                  chat.paciente_id ? ask("unlink") : match(chat.telefono)
-                }
-              >
-                {chat.paciente_id ? "Desvincular" : "Vincular paciente"}
-              </button>
-            )}
-            {permissions.includes("close:conversations") && (
-              <button className="control" onClick={() => ask("close")}>
-                <CheckCheck size={16} />
-                Cerrar chat
-              </button>
+            {(canLink || canClose) && (
+              <Menu.Root>
+                <Menu.Trigger
+                  className="control px-2!"
+                  disabled={locked}
+                  aria-label="Más opciones del chat"
+                >
+                  <EllipsisVertical size={18} />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content
+                    align="end"
+                    sideOffset={6}
+                    collisionPadding={10}
+                    className="card z-30 min-w-52 p-1.5 text-sm shadow-xl"
+                  >
+                    {canLink && (
+                      <Menu.Item
+                        disabled={locked}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg p-2.5 outline-none data-highlighted:bg-tint"
+                        onSelect={() =>
+                          chat.paciente_id
+                            ? ask("unlink")
+                            : void match(chat.telefono)
+                        }
+                      >
+                        {chat.paciente_id ? (
+                          <Unlink size={16} />
+                        ) : (
+                          <Link2 size={16} />
+                        )}
+                        {chat.paciente_id
+                          ? "Desvincular paciente"
+                          : "Vincular paciente existente"}
+                      </Menu.Item>
+                    )}
+                    {canLink && canClose && (
+                      <Menu.Separator className="my-1 h-px bg-line" />
+                    )}
+                    {canClose && (
+                      <Menu.Item
+                        disabled={locked}
+                        onSelect={() => ask("close")}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg p-2.5 outline-none data-highlighted:bg-tint"
+                      >
+                        <CheckCheck size={16} /> Cerrar chat
+                      </Menu.Item>
+                    )}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
             )}
           </fieldset>
         )}
       </header>
       {total > messageLimit || page > 1 ? (
-        <div className="flex justify-center gap-4 py-2 text-xs text-brand">
+        <div className="flex justify-center gap-4 py-1.5 text-xs text-brand">
           <button
             disabled={page * messageLimit >= total}
             onClick={() => turn(page + 1)}

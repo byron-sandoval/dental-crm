@@ -26,7 +26,7 @@ describe('Conversaciones', () => {
     findMany: jest.fn(),
     count: jest.fn(),
   };
-  const paciente = { findUnique: jest.fn() };
+  const paciente = { findUnique: jest.fn(), findMany: jest.fn() };
   const mensaje = { findMany: jest.fn(), count: jest.fn() };
   const tx = { conversacion, paciente, mensaje };
   const transaction = jest.fn(
@@ -156,7 +156,9 @@ describe('Conversaciones', () => {
   it('filtra y pagina la bandeja', async () => {
     conversacion.findMany.mockResolvedValue([chat]);
     conversacion.count.mockResolvedValue(21);
-    expect(await controller.list({ page: 2, limit: 20, modo: 'IA' })).toEqual({
+    expect(
+      await controller.list({ page: 2, limit: 20, modo: 'IA' }, staff),
+    ).toEqual({
       page: 2,
       limit: 20,
       total: 21,
@@ -169,6 +171,32 @@ describe('Conversaciones', () => {
         where: expect.objectContaining({ modo: 'IA' }),
       }),
     );
+  });
+  it('muestra la ficha en bandeja y detalle sin reemplazar el perfil de WhatsApp', async () => {
+    const linked = { ...chat, paciente_id: 'p', nombre_contacto: '.' };
+    const req = {
+      user: {
+        ...staff.user,
+        permissions: ['read:patients', 'read:all-patients'],
+      },
+    };
+    conversacion.findUnique.mockResolvedValue(linked);
+    conversacion.findMany.mockResolvedValue([linked]);
+    paciente.findMany.mockResolvedValue([
+      { id: 'p', nombres: 'Ana', apellidos: 'Ruiz' },
+    ]);
+    expect(
+      (await controller.get('chat', staff)).nombre_paciente,
+    ).toBeUndefined();
+    expect(paciente.findMany).not.toHaveBeenCalled();
+    expect(await controller.get('chat', req)).toMatchObject({
+      nombre_contacto: '.',
+      nombre_paciente: 'Ana Ruiz',
+    });
+    expect(
+      (await controller.list({ page: 1, limit: 20 }, req)).data[0]
+        .nombre_paciente,
+    ).toBe('Ana Ruiz');
   });
   it('consulta solo mensajes de la conversación solicitada', async () => {
     await controller.messages('chat', { page: 1, limit: 20 });

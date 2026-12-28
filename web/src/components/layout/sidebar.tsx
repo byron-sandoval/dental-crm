@@ -3,7 +3,6 @@ import {
   Bot,
   CalendarDays,
   CalendarOff,
-  ClipboardList,
   Clock,
   Layers,
   LayoutDashboard,
@@ -17,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { DashboardData } from "@/modules/dashboard/queries";
+import { canReadReminders } from "@/modules/reminders/types";
 import { Logo } from "@/modules/clinic/components/logo";
 
 const groups = [
@@ -24,8 +24,7 @@ const groups = [
     "Principal",
     [
       ["Dashboard", LayoutDashboard, "read:dashboard"],
-      ["Agenda", CalendarDays, "read:appointments"],
-      ["Citas", ClipboardList, "read:appointments"],
+      ["Citas", CalendarDays, "read:appointments"],
       ["Pacientes", Users, "read:patients"],
     ],
   ],
@@ -71,9 +70,9 @@ export function Sidebar({
   close,
   select,
 }: Props) {
-  const active = activePage ?? (data.stats ? "Dashboard" : "Agenda");
+  const active = activePage ?? (data.stats ? "Dashboard" : "Citas");
   return (
-    <div className="flex h-full flex-col bg-paper">
+    <div className="flex h-full flex-col bg-paper dark:bg-[#070c16]">
       <div
         className={
           "flex min-h-16 items-center border-b border-line " +
@@ -113,7 +112,7 @@ export function Sidebar({
       >
         {groups.map(([title, items]) => {
           const visible = items.filter(
-            ([, , permission]) =>
+            ([label, , permission]) => label === "Recordatorios" ? canReadReminders(data.permissions) :
               data.permissions.includes(permission) ||
               (permission === "read:schedule-exceptions" &&
                 data.permissions.includes("read:dentist-blocks")) ||

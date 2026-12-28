@@ -11,6 +11,8 @@ import type { Environment } from '../../config/environment';
 import { PrismaModule } from '../../database/prisma.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { RemindersService } from './reminders.service';
+import { RemindersController } from './reminders.controller';
+import { ReminderHistory } from './reminder-history';
 
 type Task = { id: string } | Record<string, never>;
 const name = 'dental-reminders';
@@ -86,6 +88,7 @@ export class RemindersQueue implements OnApplicationBootstrap, OnModuleDestroy {
 
 @Module({
   imports: [PrismaModule, WhatsAppModule],
-  providers: [RemindersService, RemindersQueue],
+  controllers: [RemindersController],
+  providers: [RemindersService, RemindersQueue, ReminderHistory],
 })
 export class RemindersModule {}

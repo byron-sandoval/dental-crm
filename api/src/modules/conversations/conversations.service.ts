@@ -10,6 +10,8 @@ import {
   type EstadoMensaje,
 } from '../../generated/prisma/client';
 import { ConversationsRepository } from './conversations.repository';
+import type { AuthenticatedUser } from '../auth/auth.service';
+import { PatientsService } from '../patients/patients.service';
 import type {
   CreateConversationDto,
   ListConversationsDto,
@@ -27,7 +29,10 @@ export interface IncomingText {
 
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly repo: ConversationsRepository) {}
+  constructor(
+    private readonly repo: ConversationsRepository,
+    private readonly patients: PatientsService,
+  ) {}
 
   prepareReply(id: string, userId: string, contenido: string) {
     return this.write(async (tx) => {
@@ -146,8 +151,23 @@ export class ConversationsService {
       }
     }
   }
-  list(query: ListConversationsDto) {
-    return this.repo.list(query);
+  private async withNames(chats: Conversacion[], user: AuthenticatedUser) {
+    const ids = new Set(
+      chats.flatMap((c) => (c.paciente_id ? [c.paciente_id] : [])),
+    );
+    const names = await this.patients.names([...ids], user);
+    return chats.map((c) => ({
+      ...c,
+      nombre_paciente: c.paciente_id ? names.get(c.paciente_id) : undefined,
+    }));
+  }
+  async list(query: ListConversationsDto, user: AuthenticatedUser) {
+    const page = await this.repo.list(query);
+    return { ...page, data: await this.withNames(page.data, user) };
+  }
+  async detail(id: string, user: AuthenticatedUser) {
+    const [chat] = await this.withNames([await this.get(id)], user);
+    return chat;
   }
   async get(id: string, tx?: Prisma.TransactionClient) {
     const chat = await this.repo.get(id, tx);

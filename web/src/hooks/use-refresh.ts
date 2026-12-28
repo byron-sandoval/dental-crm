@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-export function useRefresh<T>(load: () => Promise<T>, revision: number) {
+export function useRefresh<T>(
+  load: () => Promise<T>,
+  revision: number,
+  interval = 10000,
+) {
   const [result, set] = useState<{
     load: typeof load;
     data?: T;
@@ -26,13 +30,13 @@ export function useRefresh<T>(load: () => Promise<T>, revision: number) {
       }
     }
     void refresh();
-    const timer = setInterval(refresh, 10000);
+    const timer = setInterval(refresh, interval);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       live = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [load, revision]);
+  }, [load, revision, interval]);
   return result?.load === load ? result : undefined;
 }

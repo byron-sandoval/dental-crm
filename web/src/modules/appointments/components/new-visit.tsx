@@ -9,6 +9,7 @@ import {
   type Booking,
 } from "@/modules/appointments/schemas";
 import { createVisit } from "../actions";
+import { PatientPicker } from "./patient-picker";
 
 export function NewVisit({
   data,
@@ -35,8 +36,6 @@ export function NewVisit({
     data.doctors.some((d) => d.available && d.id === request.odontologo_id)
       ? request
       : null;
-  const [term, setTerm] = useState("");
-  const patients = useList(chat ? "" : "Pacientes", term);
   const {
     register,
     handleSubmit,
@@ -55,6 +54,7 @@ export function NewVisit({
     },
   });
   const doctor = useWatch({ control, name: "odontologo_id" });
+  const patient = useWatch({ control, name: "paciente_id" });
   const service = useWatch({ control, name: "servicio_id" });
   const options = useList(doctor ? "asignaciones" : "", doctor);
   const [error, setError] = useState("");
@@ -96,40 +96,12 @@ export function NewVisit({
           </p>
         </div>
       ) : (
-        <>
-          {" "}
-          <label>
-            Buscar paciente
-            <input
-              type="search"
-              className="field"
-              maxLength={100}
-              value={term}
-              onChange={(e) => {
-                setTerm(e.target.value);
-                setValue("paciente_id", "");
-              }}
-              placeholder="Nombre o teléfono"
-            />
-          </label>
-          <label>
-            Paciente
-            <select className="field" {...register("paciente_id")} required>
-              <option value="">
-                {patients === undefined
-                  ? "Buscando…"
-                  : patients?.length
-                    ? "Seleccioná un paciente"
-                    : "Sin resultados"}
-              </option>
-              {patients?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.detail}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
+        <PatientPicker
+          selected={patient}
+          onChange={(id) =>
+            setValue("paciente_id", id, { shouldValidate: !!id })
+          }
+        />
       )}
       <label>
         Odontólogo
@@ -212,7 +184,9 @@ export function NewVisit({
           Cancelar
         </Dialog.Close>
         <button
-          disabled={isSubmitting || !options?.some((s) => s.id === service)}
+          disabled={
+            isSubmitting || !patient || !options?.some((s) => s.id === service)
+          }
           className="primary"
         >
           {isSubmitting ? "Guardando…" : "Guardar cita"}

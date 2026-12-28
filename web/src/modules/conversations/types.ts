@@ -24,6 +24,7 @@ export type Chat = {
   id: string;
   telefono: string;
   nombre_contacto: string | null;
+  nombre_paciente?: string;
   estado: "ABIERTA" | "PENDIENTE_HUMANO" | "CERRADA";
   modo: "IA" | "PAUSADO" | "HUMANO";
   ultimo_mensaje_en: string | null;
@@ -48,6 +49,14 @@ export type Viewer = {
 };
 export const limit = 25;
 export const messageLimit = 50;
+
+export function chatName(chat: Chat) {
+  const profile = chat.nombre_contacto?.trim();
+  return (
+    chat.nombre_paciente ||
+    (profile && !/^[.\s]+$/.test(profile) ? profile : null)
+  );
+}
 export function status(c: Chat) {
   return c.estado === "CERRADA"
     ? "Cerrada"

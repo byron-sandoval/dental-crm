@@ -9,6 +9,7 @@ import {
 export class ConversationResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() telefono!: string;
+  @ApiProperty({ required: false }) nombre_paciente?: string;
   @ApiProperty({ type: String, nullable: true }) nombre_contacto!:
     string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) paciente_id!:

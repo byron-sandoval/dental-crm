@@ -171,7 +171,7 @@ export function WeeklyHours({
                       const label = name + " " + interval(s);
                       return (
                         <div
-                          className="flex max-w-full flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2"
+                          className="flex max-w-full flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 dark:bg-[#111C30]"
                           key={s.id}
                         >
                           <Clock3 className="text-brand" size={16} />

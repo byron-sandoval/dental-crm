@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '../auth/auth.service';
 import {
   BadRequestException,
   ConflictException,
@@ -23,6 +24,26 @@ function period(desde: string, hasta: string): PeriodSummaryDto {
 @Injectable()
 export class DashboardService {
   constructor(private readonly repo: DashboardRepository) {}
+
+  async notifications({ id, permissions }: AuthenticatedUser) {
+    const [visits, chats] = await Promise.all([
+      permissions.includes('read:appointments')
+        ? this.pendingVisits(
+            permissions.includes('read:all-appointments') ? null : id,
+          )
+        : { pending: 0, upcoming: 0 },
+      permissions.includes('read:conversations') ? this.repo.pendingChats() : 0,
+    ]);
+    return { ...visits, chats };
+  }
+
+  private async pendingVisits(owner: string | null) {
+    const clinic = await this.repo.clinic();
+    if (!clinic) throw new ConflictException('Configurá la clínica primero');
+    const zone = clinic.zona_horaria;
+    const date = localClock(zone)(new Date()).date.toISOString().slice(0, 10);
+    return this.repo.pendingVisits(zone, date, owner);
+  }
 
   async summary(
     query: DashboardQueryDto,
