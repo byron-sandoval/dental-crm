@@ -117,6 +117,8 @@ export class WhatsAppService {
                 },
               });
             }
+            if (next && isUUID(reminderId))
+              await this.chats.updateReply(next, undefined, id);
             continue;
           }
           if (next)

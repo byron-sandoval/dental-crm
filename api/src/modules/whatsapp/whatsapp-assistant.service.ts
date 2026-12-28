@@ -43,6 +43,7 @@ export class WhatsAppAssistantService {
         paciente_id: true,
         ultimo_mensaje_cliente_en: true,
         mensajes: {
+          where: { NOT: { remitente: 'SISTEMA', tipo: 'PLANTILLA' } },
           orderBy: [{ creado_en: 'desc' }, { id: 'desc' }],
           take: 8,
           select: {
