@@ -95,13 +95,14 @@ export function VisitModal({
             {row.service} · {row.doctor}
           </p>
           <p>{format(row.fecha_inicio)}</p>
-          <p className="mt-2 text-muted">
-            {states[row.estado][0]}{" "}
-            {details &&
-              " · " +
-                details.code +
-                " · " +
-                details.origin.replace("TELEFONO", "Teléfono")}
+          <p className="mt-2 flex items-center gap-2 text-muted">
+            <span
+              aria-hidden
+              className="size-2 rounded-full"
+              style={{ backgroundColor: states[row.estado][1] }}
+            />
+            {states[row.estado][0]}
+            {details && " · " + details.origin}
           </p>
         </div>
         {action ? (
@@ -214,8 +215,8 @@ export function VisitModal({
             ) : details.history.length ? (
               details.history.map((item) => (
                 <div key={item.id} className="border-t border-line pt-3">
-                  <p>
-                    {states[item.estado_nuevo][0]} · {item.realizado_por}
+                  <p className="wrap-anywhere">
+                    {states[item.estado_nuevo][0]} · {item.actor}
                   </p>
                   <p className="text-xs text-muted">{format(item.creado_en)}</p>
                   {item.motivo && (
