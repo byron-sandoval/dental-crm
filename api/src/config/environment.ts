@@ -103,6 +103,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv) {
     AUTH0_M2M_CLIENT_ID: env.AUTH0_M2M_CLIENT_ID,
     AUTH0_M2M_CLIENT_SECRET: env.AUTH0_M2M_CLIENT_SECRET,
     AUTH0_M2M_AUDIENCE: env.AUTH0_M2M_AUDIENCE,
+    AUTH0_WEB_CLIENT_ID: env.AUTH0_WEB_CLIENT_ID?.trim(),
     AUTH0_CONNECTION:
       env.AUTH0_CONNECTION?.trim() || 'Username-Password-Authentication',
   };

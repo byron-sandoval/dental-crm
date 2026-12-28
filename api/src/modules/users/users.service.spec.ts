@@ -65,6 +65,7 @@ describe('Users', () => {
             AUTH0_M2M_AUDIENCE: base,
             AUTH0_M2M_CLIENT_ID: 'test',
             AUTH0_M2M_CLIENT_SECRET: 'test',
+            AUTH0_WEB_CLIENT_ID: 'web',
             AUTH0_CONNECTION: 'test-db',
           }),
         },
@@ -84,6 +85,23 @@ describe('Users', () => {
         Response.json({ access_token: 'test', expires_in: 3600 }),
       );
   }
+  it('looks up roles using the linked Auth0 identity', async () => {
+    usuario.findUnique.mockResolvedValue({ auth0_id: 'auth0|2' });
+    const calls = token().mockResolvedValueOnce(
+      Response.json([{ name: 'DENTIST' }]),
+    );
+    await expect(controller.roles('id')).resolves.toEqual(['DENTIST']);
+    expect(calls.mock.calls[1][0]).toBe(base + 'users/auth0%7C2/roles');
+  });
+
+  it('skips Auth0 for unknown users', async () => {
+    usuario.findUnique.mockResolvedValue(null);
+    await expect(controller.roles('missing')).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   function provision() {
     return token()
       .mockResolvedValueOnce(Response.json([{ id: 'role', name: 'DENTIST' }]))
@@ -93,10 +111,12 @@ describe('Users', () => {
   it('assigns the exact role, inserts inactive, then enables access', async () => {
     const calls = provision()
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(Response.json({}));
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(new Response('OK'));
     usuario.create.mockResolvedValue({ id: 'id' });
     usuario.update.mockResolvedValue({ id: 'id', activo: true });
     await expect(controller.create(input)).resolves.toEqual({
+      enlace_solicitado: true,
       id: 'id',
       activo: true,
     });
@@ -106,7 +126,15 @@ describe('Users', () => {
       base + 'users',
       base + 'users/auth0%7C1/roles',
       base + 'users/auth0%7C1',
+      'https://tenant.example.com/dbconnections/change_password',
     ]);
+    expect(calls.mock.calls[5][1]?.body).toBe(
+      JSON.stringify({
+        client_id: 'web',
+        connection: 'test-db',
+        email: input.correo,
+      }),
+    );
     expect(JSON.parse(calls.mock.calls[2][1]?.body as string)).toMatchObject({
       blocked: true,
       email: input.correo,
@@ -130,6 +158,21 @@ describe('Users', () => {
     expect(usuario.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { activo: true } }),
     );
+  });
+
+  it('preserves the activated account when Auth0 rejects the email', async () => {
+    provision()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    usuario.create.mockResolvedValue({ id: 'id' });
+    usuario.update.mockResolvedValue({ id: 'id', activo: true });
+    await expect(users.create(input)).resolves.toEqual({
+      id: 'id',
+      activo: true,
+      enlace_solicitado: false,
+    });
+    expect(usuario.create).toHaveBeenCalledTimes(1);
   });
 
   it('rejects local duplicates without writing to Auth0', async () => {

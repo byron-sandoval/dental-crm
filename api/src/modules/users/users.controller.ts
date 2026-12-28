@@ -24,7 +24,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { UserResponseDto, UsersPageDto } from './dto/user-response.dto';
+import {
+  CreatedUserDto,
+  UserResponseDto,
+  UsersPageDto,
+} from './dto/user-response.dto';
 import type { AuthenticatedUser } from '../auth/auth.service';
 import { Permissions } from '../auth/permissions.decorator';
 import {
@@ -104,6 +108,14 @@ export class UsersController {
     return this.users.update(req.user.id, body);
   }
 
+  @Get(':id/roles')
+  @Permissions(['read:users'])
+  @ApiOperation({ summary: 'Consultar roles de un usuario en Auth0' })
+  @ApiOkResponse({ type: [String] })
+  roles(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.roles(id);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Consultar un usuario',
@@ -124,7 +136,7 @@ export class UsersController {
     description:
       'Requiere create:users y assign:roles. Crea la cuenta en Auth0 y la vincula con PostgreSQL. La contraseña se genera internamente.',
   })
-  @ApiCreatedResponse({ type: UserResponseDto })
+  @ApiCreatedResponse({ type: CreatedUserDto })
   @ApiBadRequestResponse({ description: 'Datos de registro inválidos.' })
   @ApiConflictResponse({ description: 'El usuario o el correo ya existe.' })
   @ApiBadGatewayResponse({

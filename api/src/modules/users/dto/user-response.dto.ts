@@ -26,6 +26,14 @@ export class UserResponseDto {
   actualizado_en!: Date;
 }
 
+export class CreatedUserDto extends UserResponseDto {
+  @ApiProperty({
+    description:
+      'Auth0 aceptó la solicitud del correo para establecer la contraseña.',
+  })
+  enlace_solicitado!: boolean;
+}
+
 export class UsersPageDto {
   @ApiProperty({ type: [UserResponseDto] })
   data!: UserResponseDto[];
