@@ -66,6 +66,7 @@ export function Dashboard({
     if (title === "Odontólogos") return router.push("/odontologos");
     if (title === "Horarios") return router.push("/horarios");
     if (title === "Citas") return router.push("/citas");
+    if (title === "Usuarios") return router.push("/usuarios");
     if (title === "Recordatorios") return router.push("/recordatorios");
     if (title === "Pacientes") return router.push("/pacientes");
     if (title === "Asistente virtual") return router.push("/asistente");

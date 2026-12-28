@@ -5,6 +5,7 @@ export const auth0 = new Auth0Client({
   authorizationParameters: {
     audience: process.env.AUTH0_AUDIENCE,
     scope: [
+      "create:users assign:roles update:users update:users-status",
       "create:services update:services delete:services",
       "create:dentists update:dentists delete:dentists",
       "create:dentist-services delete:dentist-services",

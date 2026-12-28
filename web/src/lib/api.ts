@@ -27,6 +27,7 @@ export async function api<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
   body?: unknown,
+  timeoutMs = body instanceof FormData ? 30000 : 10000,
 ): Promise<T> {
   const { token } = await session();
   const res = await fetch(process.env.API_BASE_URL + path, {
@@ -41,7 +42,7 @@ export async function api<T>(
       body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(body instanceof FormData ? 30000 : 10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new ApiError(res.status);
   return res.json();
