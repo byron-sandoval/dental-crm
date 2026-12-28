@@ -204,6 +204,24 @@ describe('Appointments', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('shows the recorded staff member only for user actions', async () => {
+    const usuario = { nombres: 'Ana', apellidos: 'Ruiz' };
+    cita.findUnique.mockResolvedValue({
+      historial: [
+        { realizado_por: 'IA', usuario: null },
+        { realizado_por: 'USUARIO', usuario },
+        { realizado_por: 'USUARIO', usuario: null },
+        { realizado_por: 'SISTEMA', usuario },
+      ],
+    });
+    await expect(controller.history(dentist, 'visit')).resolves.toEqual([
+      { realizado_por: 'IA', nombre_usuario: null },
+      { realizado_por: 'USUARIO', nombre_usuario: 'Ana Ruiz' },
+      { realizado_por: 'USUARIO', nombre_usuario: null },
+      { realizado_por: 'SISTEMA', nombre_usuario: null },
+    ]);
+  });
+
   it('keeps owner restrictions across lists, counts, details, history and changes', async () => {
     cita.findMany.mockResolvedValue([]);
     cita.count.mockResolvedValue(0);
