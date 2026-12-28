@@ -79,6 +79,13 @@ export async function visitDetails(id: string) {
     })),
   };
 }
+export async function rescheduleTimes(id: string, date: string) {
+  const path = "/appointments/" + z.uuid().parse(id);
+  return api<string[]>(
+    path + "/reschedule-times?fecha=" + z.iso.date().parse(date),
+  );
+}
+
 export async function changeVisit(id: string, input: Change) {
   const result = changeSchema.safeParse(input);
   if (!result.success || !z.uuid().safeParse(id).success)

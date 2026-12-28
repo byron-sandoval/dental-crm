@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Modal } from "@/components/ui/modal";
-import { changeVisit, visitDetails } from "../actions";
+import { changeVisit, rescheduleTimes, visitDetails } from "../actions";
 import { changeSchema, type Change } from "../schemas";
 import type { Appointment } from "../queries";
 import { states } from "../types";
@@ -36,12 +36,37 @@ export function VisitModal({
   > | null>();
   const [action, choose] = useState<Action>();
   const [issue, error] = useState("");
+  const request = useRef(0);
+  const [times, setTimes] = useState<string[]>([]);
+  const [hint, setHint] = useState("Elegí una fecha");
   const {
     register,
     reset,
+    setValue,
     handleSubmit,
     formState: { isSubmitting },
   } = useForm<Change>({ resolver: zodResolver(changeSchema) });
+  async function loadTimes(date: string) {
+    const version = ++request.current;
+    setValue("hora", "");
+    setTimes([]);
+    error("");
+    if (!date || date < today) {
+      setHint("Elegí una fecha");
+      return;
+    }
+    setHint("Buscando horarios…");
+    try {
+      const options = await rescheduleTimes(row.id, date);
+      if (version !== request.current) return;
+      setTimes(options);
+      setHint(options.length ? "Seleccioná una hora" : "Sin horarios libres");
+    } catch {
+      if (version !== request.current) return;
+      setHint("Error de consulta");
+      error("No se pudieron consultar los horarios. Volvé a elegir la fecha.");
+    }
+  }
   useEffect(() => {
     let live = true;
     visitDetails(row.id)
@@ -131,7 +156,7 @@ export function VisitModal({
                   La nueva cita quedará pendiente de confirmación con el mismo
                   odontólogo.
                 </p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <label>
                     Fecha
                     <input
@@ -139,17 +164,32 @@ export function VisitModal({
                       type="date"
                       min={today}
                       required
+                      disabled={isSubmitting}
                       {...register("fecha")}
+                      onInput={(event) =>
+                        void loadTimes(event.currentTarget.value)
+                      }
                     />
                   </label>
                   <label>
-                    Hora
-                    <input
+                    Hora disponible
+                    <select
                       className="field"
-                      type="time"
+                      disabled={!times.length || isSubmitting}
                       required
                       {...register("hora")}
-                    />
+                    >
+                      <option value="">{hint}</option>
+                      {times.map((time) => {
+                        const [hour, minutes] = time.split(":");
+                        return (
+                          <option key={time} value={time}>
+                            {Number(hour) % 12 || 12}:{minutes}{" "}
+                            {Number(hour) < 12 ? "a. m." : "p. m."}
+                          </option>
+                        );
+                      })}
+                    </select>
                   </label>
                 </div>
               </>
@@ -171,11 +211,19 @@ export function VisitModal({
                 disabled={isSubmitting}
                 type="button"
                 className="control"
-                onClick={() => choose(undefined)}
+                onClick={() => {
+                  if (action === "reschedule") void loadTimes("");
+                  choose(undefined);
+                }}
               >
                 Volver
               </button>
-              <button disabled={isSubmitting} className="primary">
+              <button
+                disabled={
+                  isSubmitting || (action === "reschedule" && !times.length)
+                }
+                className="primary"
+              >
                 {isSubmitting ? "Guardando…" : labels[action]}
               </button>
             </div>
