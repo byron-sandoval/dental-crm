@@ -33,12 +33,44 @@ export type Chat = {
   paciente_id: string | null;
 };
 export type Message = {
+  tipo: string;
   id: string;
   contenido: string;
   remitente: "CONTACTO" | "IA" | "USUARIO" | "SISTEMA";
   estado: string;
   fecha_mensaje: string;
 };
+const template = z.object({ text: z.string(), buttons: z.array(z.string()) });
+export function displayMessage(message: Message): {
+  text: string;
+  buttons?: string[];
+} {
+  const { contenido, remitente, tipo } = message;
+  if (
+    remitente === "SISTEMA" &&
+    tipo === "PLANTILLA" &&
+    contenido.startsWith("{")
+  ) {
+    try {
+      return template.parse(JSON.parse(contenido));
+    } catch {
+      return { text: "Recordatorio de cita" };
+    }
+  }
+  if (remitente === "CONTACTO" && tipo === "BOTON") {
+    const action =
+      /^(Confirmo mi asistencia|Solicito cancelar|Solicito reprogramar) · Cita [\w-]+$/.exec(
+        contenido,
+      )?.[1];
+    if (action === "Confirmo mi asistencia")
+      return { text: "✅ Confirmo mi asistencia." };
+    if (action === "Solicito cancelar")
+      return { text: "❌ Solicito cancelar mi cita." };
+    if (action === "Solicito reprogramar")
+      return { text: "📅 Solicito reprogramar mi cita." };
+  }
+  return { text: contenido };
+}
 export type Viewer = {
   today: string;
   doctors: { id: string; name: string; available: boolean }[];
