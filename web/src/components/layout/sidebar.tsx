@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { DashboardData } from "@/modules/dashboard/queries";
+import { canReadReminders } from "@/modules/reminders/types";
 import { Logo } from "@/modules/clinic/components/logo";
 
 const groups = [
@@ -111,7 +112,7 @@ export function Sidebar({
       >
         {groups.map(([title, items]) => {
           const visible = items.filter(
-            ([, , permission]) =>
+            ([label, , permission]) => label === "Recordatorios" ? canReadReminders(data.permissions) :
               data.permissions.includes(permission) ||
               (permission === "read:schedule-exceptions" &&
                 data.permissions.includes("read:dentist-blocks")) ||

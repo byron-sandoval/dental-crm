@@ -12,7 +12,7 @@ import {
   type Viewer,
   type Filter,
 } from "./types";
-import { useRefresh } from "./use-refresh";
+import { useRefresh } from "@/hooks/use-refresh";
 import { Thread } from "./thread";
 
 export function Inbox({

@@ -29,7 +29,7 @@ import {
   type Viewer,
   type Operation,
 } from "./types";
-import { useRefresh } from "./use-refresh";
+import { useRefresh } from "@/hooks/use-refresh";
 
 const senders = {
   IA: "Asistente",

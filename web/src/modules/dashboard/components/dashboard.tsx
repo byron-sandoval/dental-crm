@@ -66,6 +66,7 @@ export function Dashboard({
     if (title === "Odontólogos") return router.push("/odontologos");
     if (title === "Horarios") return router.push("/horarios");
     if (title === "Citas") return router.push("/citas");
+    if (title === "Recordatorios") return router.push("/recordatorios");
     if (title === "Pacientes") return router.push("/pacientes");
     if (title === "Asistente virtual") return router.push("/asistente");
     if (title === "Excepciones y bloqueos") return router.push("/excepciones");
@@ -114,13 +115,6 @@ export function Dashboard({
       case "Nueva cita":
         return (
           <NewVisit data={data} done={() => complete("Cita registrada.")} />
-        );
-      case "Recordatorios":
-        return (
-          <p>
-            Los recordatorios de citas se envían por WhatsApp. Consultá el
-            historial de cada conversación para revisar los mensajes enviados.
-          </p>
         );
       default:
         return <Directory section={title} />;
