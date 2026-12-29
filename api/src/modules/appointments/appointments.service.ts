@@ -93,7 +93,13 @@ export class AppointmentsService {
   ): Promise<AppointmentHistoryDto[]> {
     const result = await this.repo.history(id, this.owner(user));
     if (!result) throw new NotFoundException('Cita no encontrada');
-    return result.historial;
+    return result.historial.map(({ usuario, ...event }) => ({
+      ...event,
+      nombre_usuario:
+        event.realizado_por === 'USUARIO' && usuario
+          ? [usuario.nombres, usuario.apellidos].join(' ').trim() || null
+          : null,
+    }));
   }
 
   async check(

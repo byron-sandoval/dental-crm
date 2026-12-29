@@ -81,7 +81,12 @@ export class AppointmentsRepository {
   history(id: string, owner: string | null) {
     return this.db.cita.findUnique({
       where: { id, ...this.scope(owner) },
-      select: { historial: { orderBy: [{ creado_en: 'asc' }, { id: 'asc' }] } },
+      select: {
+        historial: {
+          orderBy: [{ creado_en: 'asc' }, { id: 'asc' }],
+          include: { usuario: { select: { nombres: true, apellidos: true } } },
+        },
+      },
     });
   }
 

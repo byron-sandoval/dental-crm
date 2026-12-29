@@ -31,8 +31,6 @@ export class ConfirmationService {
         dateStyle: 'long',
       });
       const date = day.format(visit.fecha_inicio);
-      if (date !== day.format(now) || date !== day.format(visit.confirmada_en))
-        return;
       const time = visit.fecha_inicio.toLocaleTimeString('es-NI', {
         timeZone,
         hour: 'numeric',

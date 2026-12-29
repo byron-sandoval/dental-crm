@@ -26,6 +26,7 @@ import {
 import type { AuthenticatedUser } from '../auth/auth.service';
 import { Permissions } from '../auth/permissions.decorator';
 import { AppointmentsService } from './appointments.service';
+import { AppointmentSlotsService } from './appointment-slots.service';
 import {
   AppointmentStatusDto,
   AvailabilityDto,
@@ -59,6 +60,7 @@ export class AppointmentsController {
   constructor(
     private readonly appointments: AppointmentsService,
     private readonly bookings: ChatBookingService,
+    private readonly slots: AppointmentSlotsService,
   ) {}
 
   @Get()
@@ -83,6 +85,23 @@ export class AppointmentsController {
   @ApiOkResponse({ type: AvailabilityResponseDto })
   check(@Req() req: UserRequest, @Query() query: AvailabilityDto) {
     return this.appointments.check(query, req.user);
+  }
+
+  @Get(':id/reschedule-times')
+  @Permissions(['read:appointments', 'reschedule:appointments'])
+  @ApiOperation({
+    summary: 'Consultar horas libres para reprogramar con el mismo odontólogo',
+  })
+  @ApiOkResponse({ type: [String] })
+  async rescheduleTimes(
+    @Req() req: UserRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('fecha') date: string,
+  ) {
+    const current = await this.appointments.get(id, req.user);
+    if (current.estado !== 'CONFIRMADA' && current.estado !== 'PENDIENTE')
+      return [];
+    return this.slots.rescheduleTimes(current, date);
   }
 
   @Get('from-chat/:id')

@@ -23,6 +23,7 @@ import { fullName } from "@/lib/names";
 import { changeChat, readThread } from "./actions";
 import {
   messageLimit,
+  displayMessage,
   chatName,
   reply,
   status,
@@ -362,6 +363,7 @@ export function Thread({
         {!messages.length && <p className="empty">Sin mensajes.</p>}
         {messages.map((m) => {
           const incoming = m.remitente === "CONTACTO";
+          const { text, buttons } = displayMessage(m);
           return (
             <div
               key={m.id}
@@ -375,7 +377,19 @@ export function Thread({
               <p className="mb-1 text-xs font-semibold text-muted">
                 {senders[m.remitente]}
               </p>
-              <p className="wrap-anywhere whitespace-pre-wrap">{m.contenido}</p>
+              <p className="wrap-anywhere whitespace-pre-wrap">{text}</p>
+              {buttons?.length ? (
+                <ul
+                  aria-label="Opciones enviadas al paciente"
+                  className="mt-3 divide-y divide-brand/20 border-y border-brand/20 text-center font-medium text-brand"
+                >
+                  {buttons.map((label, index) => (
+                    <li key={index} className="py-2 wrap-anywhere">
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <p
                 className={
                   "mt-1 text-right text-xs " +

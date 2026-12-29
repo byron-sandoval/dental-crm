@@ -30,6 +30,12 @@ export class UsersService {
     return this.auth0.roleNames(auth0Id);
   }
 
+  async roles(id: string) {
+    const user = await this.users.identity(id);
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return this.auth0.roleNames(user.auth0_id);
+  }
+
   async get(id: string) {
     const user = await this.users.get(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
@@ -42,10 +48,11 @@ export class UsersService {
     const role = await this.auth0.roleId(input.rol);
     const subject = await this.auth0.createBlocked(input.correo);
     // La cuenta permanece bloqueada hasta completar el rol y el registro local.
+    let account;
     try {
       await this.auth0.assignRole(subject, role);
       const user = await this.users.create(subject, input);
-      return await this.activate(user.id, subject);
+      account = await this.activate(user.id, subject);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -59,6 +66,10 @@ export class UsersService {
         'Alta incompleta. Revisá la cuenta en Auth0 y su estado local antes de reintentar',
       );
     }
+    return {
+      ...account,
+      enlace_solicitado: await this.auth0.requestPasswordEmail(input.correo),
+    };
   }
 
   async update(id: string, input: UpdateUserDto) {

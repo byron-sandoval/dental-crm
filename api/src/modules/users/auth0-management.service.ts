@@ -24,7 +24,7 @@ export class Auth0ManagementService {
       return await fetch(url, {
         ...options,
         redirect: 'error',
-        signal: AbortSignal.timeout(8000),
+        signal: options.signal ?? AbortSignal.timeout(8000),
       });
     } catch {
       throw new ServiceUnavailableException('No se pudo contactar con Auth0');
@@ -111,6 +111,29 @@ export class Auth0ManagementService {
       throw new BadGatewayException('Revisá el rol configurado en Auth0');
     }
     return role.id;
+  }
+
+  async requestPasswordEmail(email: string): Promise<boolean> {
+    const client = this.config.get('AUTH0_WEB_CLIENT_ID');
+    if (!client) return false;
+    try {
+      const response = await this.send(
+        new URL('/dbconnections/change_password', this.base).href,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            client_id: client,
+            connection: this.config.get('AUTH0_CONNECTION'),
+            email,
+          }),
+          signal: AbortSignal.timeout(3500),
+        },
+      );
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   async createBlocked(email: string): Promise<string> {

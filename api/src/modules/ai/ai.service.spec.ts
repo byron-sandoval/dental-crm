@@ -192,6 +192,93 @@ describe('Asistente de IA', () => {
       controller.preview({ mensaje: 'Consulta' }),
     ).resolves.toMatchObject({ respuesta: settings.mensaje_sin_respuesta });
   });
+  it('conserva el servicio tras dudas y correcciones sin enviar fechas ni datos del chat a Gemini', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-29T17:00Z') });
+    try {
+      const cfg = { ...settings, disponible_24h: true, permite_reservar: true };
+      const chat = { paciente_id: 'privado' };
+      list.mockResolvedValue({
+        total: 1,
+        data: [
+          {
+            id: 's',
+            nombre: 'Limpieza dental',
+            duracion_minutos: 40,
+            precio: 950,
+            permite_reserva_ia: true,
+          },
+        ],
+      });
+      db.configuracionClinica.findFirst.mockResolvedValue({
+        zona_horaria: 'America/Managua',
+        moneda: 'NIO',
+      });
+      search.mockResolvedValue({
+        kind: 'schedule',
+        times: ['08:00'],
+        dates: [],
+      });
+      const first = await ai.answer('Limpieza dental', '', cfg, chat);
+      const duration = await ai.answer(
+        'Y cuanto dilata eso?',
+        first.respuesta,
+        cfg,
+        chat,
+      );
+      expect(duration.respuesta).toContain('40 minutos');
+      const invalid = await ai.answer(
+        'Para el 32',
+        duration.respuesta,
+        cfg,
+        chat,
+      );
+      expect(invalid.respuesta).toContain('no es válida');
+      const conflict = await ai.answer(
+        'viernes 31',
+        invalid.respuesta,
+        cfg,
+        chat,
+      );
+      expect(conflict.respuesta).toContain('no coinciden');
+      expect(search).not.toHaveBeenCalled();
+      for (const [message, day] of [
+        ['Para el 30', '2026-12-30'],
+        ['30', '2026-12-30'],
+        ['Para el 30 de diciembre', '2026-12-30'],
+        ['30/12', '2026-12-30'],
+        ['tenés campito pal 31', '2026-12-31'],
+        ['viernes ps', '2027-01-01'],
+        ['Mejor para el viernes', '2027-01-01'],
+        ['Pal otro lunes tienen espacio?', '2027-01-04'],
+      ]) {
+        const result = await ai.answer(message, conflict.respuesta, cfg, chat);
+        expect(result.respuesta).toContain('8:00 a. m.');
+        expect(search).toHaveBeenLastCalledWith('s', day, 'privado');
+        expect(result.selection).toBeUndefined();
+      }
+      const slots = await ai.answer('para mañana', first.respuesta, cfg, chat);
+      search.mockResolvedValue({
+        kind: 'schedule',
+        times: ['08:00', '14:00'],
+        dates: [],
+      });
+      const morning = await ai.answer(
+        'Dale pues dejamela en la mañanita',
+        slots.respuesta,
+        cfg,
+        chat,
+      );
+      expect(morning.respuesta).toContain('8:00 a. m.');
+      expect(morning.respuesta).not.toContain('2:00 p. m.');
+      expect(morning.selection).toBeUndefined();
+      const option = await ai.answer('el 1', morning.respuesta, cfg, chat);
+      expect(option.respuesta).toContain('¿Confirmás');
+      expect(option.selection).toBeUndefined();
+      expect(http).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
   it('entiende el martes después de elegir ortodoncia sin confirmar una cita', async () => {
     const cfg = { ...settings, disponible_24h: true, permite_reservar: true };
     const chat = { paciente_id: 'p' };
@@ -523,6 +610,9 @@ describe('Asistente de IA', () => {
     ['Aceptan targeta', 'aceptan tarjeta'],
     ['Cuánto sale sacarme una muela', 'cuanto sale sacarme una muela'],
     ['Kiero ponerme frenillos', 'quiero ponerme frenillos'],
+    ['Kiero ortodonaci', 'quiero ortodoncia'],
+    ['Quiero ortodnocia', 'quiero ortodoncia'],
+    ['Cuánto bale sakarme una muela', 'cuanto vale sacarme una muela'],
   ])(
     'preserva la consulta pública para Gemini: %s',
     async (message, expected) => {

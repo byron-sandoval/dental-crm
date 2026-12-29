@@ -83,6 +83,8 @@ export class AppointmentHistoryDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   usuario_id!: string | null;
   @ApiProperty({ type: String, nullable: true })
+  nombre_usuario!: string | null;
+  @ApiProperty({ type: String, nullable: true })
   motivo!: string | null;
   @ApiProperty()
   creado_en!: Date;

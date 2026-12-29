@@ -48,19 +48,44 @@ async function localTime(fecha: string, hora: string) {
 export async function visitDetails(id: string) {
   const path = "/appointments/" + z.uuid().parse(id);
   const [visit, history] = await Promise.all([
-    api<{ origen: string; codigo: string }>(path),
+    api<{ origen: "WHATSAPP" | "TELEFONO" | "PRESENCIAL" }>(path),
     api<
       {
         id: string;
         estado_nuevo: import("./types").State;
         motivo: string | null;
         creado_en: string;
-        realizado_por: string;
+        realizado_por: "USUARIO" | "IA" | "SISTEMA" | "PACIENTE";
+        nombre_usuario: string | null;
       }[]
     >(path + "/history"),
   ]);
-  return { origin: visit.origen, code: visit.codigo, history };
+  const origins = {
+    WHATSAPP: "WhatsApp",
+    TELEFONO: "Teléfono",
+    PRESENCIAL: "Presencial",
+  };
+  const actors = {
+    USUARIO: "Usuario",
+    IA: "Asistente virtual",
+    SISTEMA: "Sistema",
+    PACIENTE: "Paciente",
+  };
+  return {
+    origin: origins[visit.origen],
+    history: history.map(({ nombre_usuario, realizado_por, ...event }) => ({
+      ...event,
+      actor: nombre_usuario || actors[realizado_por],
+    })),
+  };
 }
+export async function rescheduleTimes(id: string, date: string) {
+  const path = "/appointments/" + z.uuid().parse(id);
+  return api<string[]>(
+    path + "/reschedule-times?fecha=" + z.iso.date().parse(date),
+  );
+}
+
 export async function changeVisit(id: string, input: Change) {
   const result = changeSchema.safeParse(input);
   if (!result.success || !z.uuid().safeParse(id).success)

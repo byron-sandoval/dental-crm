@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import type { Prisma } from '../../generated/prisma/client';
+import type { Cita, Prisma } from '../../generated/prisma/client';
 import { active, AppointmentsRepository } from './appointments.repository';
 import { AvailabilityService, localClock } from './availability.service';
 
@@ -108,6 +108,31 @@ export class AppointmentSlotsService {
   }
 
   // Leer la agenda del período en bloque, sin repetir consultas por cada fecha.
+  async rescheduleTimes(
+    current: Pick<
+      Cita,
+      'id' | 'paciente_id' | 'odontologo_id' | 'servicio_id' | 'fecha_inicio'
+    >,
+    date: string,
+  ) {
+    const schedule = await this.schedule(
+      current.servicio_id,
+      date,
+      current.paciente_id,
+      this.db,
+      0,
+      undefined,
+      current,
+    );
+    if (typeof schedule === 'string') return [];
+    return [...schedule.forDay(schedule.first)]
+      .filter(
+        ([, slot]) => slot.fecha_inicio !== current.fecha_inicio.toISOString(),
+      )
+      .map(([time]) => time)
+      .sort();
+  }
+
   private async schedule(
     serviceId: string,
     date: string,
@@ -115,6 +140,7 @@ export class AppointmentSlotsService {
     tx: Prisma.TransactionClient,
     horizon: number,
     owner?: string,
+    replacing?: Pick<Cita, 'id' | 'odontologo_id'>,
   ) {
     const clinic = await this.repo.clinic(tx);
     if (!clinic) return 'invalid' as const;
@@ -134,6 +160,7 @@ export class AppointmentSlotsService {
     const assignments = await tx.odontologoServicio.findMany({
       where: {
         servicio_id: serviceId,
+        ...(replacing && { odontologo_id: replacing.odontologo_id }),
         activo: true,
         servicio: { activo: true },
         odontologo: {
@@ -159,6 +186,7 @@ export class AppointmentSlotsService {
     const appointments = await tx.cita.findMany({
       where: {
         ...range,
+        ...(replacing && { id: { not: replacing.id } }),
         estado: { in: active },
         OR: [
           { odontologo_id: { in: ids } },

@@ -17,6 +17,7 @@ export async function proxy(request: NextRequest) {
       "/excepciones",
       "/pacientes",
       "/citas",
+      "/usuarios",
       "/recordatorios",
       "/conversaciones",
       "/asistente",

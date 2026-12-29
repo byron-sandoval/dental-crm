@@ -20,11 +20,21 @@ const variants = new Map(
     bale: 'vale',
     kuanto: 'cuanto',
     limpiesa: 'limpieza',
+    ortodonaci: 'ortodoncia',
     targeta: 'tarjeta',
     mnn: 'manana',
     oy: 'hoy',
     dnd: 'donde',
     pal: 'para el',
+    pa: 'para',
+    sakarme: 'sacarme',
+    sakar: 'sacar',
+    dilata: 'dura',
+    tarda: 'dura',
+    espacio: 'cupo',
+    vierne: 'viernes',
+    virnes: 'viernes',
+    viren: 'viernes',
     campito: 'cupo',
     campo: 'cupo',
     cupito: 'cupo',
@@ -50,6 +60,24 @@ export function isGreeting(query: string) {
   );
 }
 
+// Corregir solo a términos conocidos, sin reenviar palabras desconocidas.
+function oneEdit(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length !== b.length)
+    return (
+      a.slice(i + Number(a.length > b.length)) ===
+      b.slice(i + Number(b.length > a.length))
+    );
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] &&
+      a[i + 1] === b[i] &&
+      a.slice(i + 2) === b.slice(i + 2))
+  );
+}
+
 // En WhatsApp solo compartimos términos de un vocabulario administrativo y público.
 // Los nombres de contacto, identificadores, historial y texto original quedan en Nest.
 export function publicTerms(text: string, publicData: string[]) {
@@ -59,11 +87,20 @@ export function publicTerms(text: string, publicData: string[]) {
         'hola buenas buenos dias tardes noches saludo gracias adios quiero quisiera necesito me pueden ayudar informacion servicios ofrecen tienen hacen catalogo precio precios costo cuesta cuesta cuanto vale cobran dura duracion minutos disponibilidad disponibles libre libres cita turno reservar agendar sacar dia fecha hora horario horarios hoy manana lunes martes miercoles jueves viernes sabado domingo si no hay lugar dejar carro auto estacionar parqueo estacionamiento pago pagos tarjeta efectivo direccion ubicacion donde queda llegar atienden abren cierran telefono contacto',
         'saber cupo cupos tenes para el por pasado puedo una un de con sale limpieza sacar sacarme muela extraccion brackets frenillos ortodoncia ponerme aceptan estan ubicados cambiar cancelar reprogramar podre ir',
         ...publicData,
+        'consulta estaciono eso mejor anterior otro otra prefiero tiempo demora vale proximo proxima tarde temprano mananita disponibilidad muelas sacar sacan sacarme blanqueamiento radiografia endodoncia',
       ].join(' '),
     ).split(' '),
   );
+  const candidates = [...allowed].filter(
+    (w) => /^[a-z]{6,30}$/.test(w) && !weekdays.includes(w),
+  );
   return normalize(text)
     .split(' ')
+    .map((word) => {
+      if (allowed.has(word) || !/^[a-z]{5,30}$/.test(word)) return word;
+      const matches = candidates.filter((term) => oneEdit(word, term));
+      return matches.length === 1 ? matches[0] : '';
+    })
     .filter((w) => /^[a-z]+$/.test(w) && allowed.has(w))
     .slice(0, 40)
     .join(' ');
@@ -111,19 +148,96 @@ export function weekdayReply(query: string) {
   return weekdays.includes(word) ? word : undefined;
 }
 
-export function requestDate(text: string, zone: string) {
+const months =
+  'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(
+    ' ',
+  );
+const namedDay = new RegExp(
+  '\\b(\\d{1,2}) (?:de )?(' + months.join('|') + ')(?: (?:de )?(\\d{4}))?\\b',
+);
+
+// El calendario se resuelve en la zona de la clínica. Los números de opciones
+// y las horas del menú nunca se interpretan como días sueltos.
+export function dateQuery(
+  text: string,
+  zone: string,
+  waitingForDay = false,
+): { date?: string; problem?: string; rest: string } {
   const now = localClock(zone)(new Date()).date;
-  const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
-  if (explicit) return explicit;
-  const day = weekdays.findIndex((d) => text.split(' ').includes(d));
+  const rest = text.replace(/\b(?:por|en|de) la manana\b/g, '').trim();
+  const days = weekdays.filter((d) => rest.split(' ').includes(d));
+  const day = weekdays.indexOf(days[0]);
+  const relative = rest.match(/\b(hoy|pasado manana|manana)\b/g) ?? [];
+  const invalid = { problem: 'Esa fecha no es válida.', rest: text };
+  const unclear = {
+    problem: 'Necesito una sola fecha para consultar horarios.',
+    rest: text,
+  };
+  if (days.length > 1 || relative.length > 1) return unclear;
+  const iso = rest.match(/\b(\d{4})-(\d\d)-(\d\d)\b/);
+  const numeric = rest.match(/\b(\d{1,2})-(\d{1,2})(?:-(\d{4}))?\b/);
+  const named = rest.match(namedDay);
+  const single =
+    rest.match(
+      /\b(?:el|dia|domingo|lunes|martes|miercoles|jueves|viernes|sabado) (\d{1,2})\b(?![:-]| (?:am|pm|a m|p m|minutos|horas))/,
+    ) ?? (waitingForDay ? rest.match(/^(?:para )?(\d{1,2})$/) : null);
+  const match = iso ?? numeric ?? named ?? single;
+  if (match) {
+    const number = Number(iso ? iso[3] : match[1]);
+    const month = iso
+      ? Number(iso[2]) - 1
+      : numeric
+        ? Number(numeric[2]) - 1
+        : named
+          ? months.indexOf(named[2])
+          : now.getUTCMonth();
+    const year = iso?.[1] ?? numeric?.[3] ?? named?.[3];
+    const passed =
+      month < now.getUTCMonth() ||
+      (month === now.getUTCMonth() && number < now.getUTCDate());
+    const nextMonth = !year && passed && match === single;
+    const nextYear = !year && passed && match !== single;
+    const target = new Date(
+      Date.UTC(
+        year ? Number(year) : now.getUTCFullYear() + Number(nextYear),
+        month + Number(nextMonth),
+        number,
+      ),
+    );
+    if (
+      month < 0 ||
+      month > 11 ||
+      (year && target.getUTCFullYear() !== Number(year)) ||
+      target.getUTCDate() !== number ||
+      number < 1 ||
+      number > 31
+    )
+      return invalid;
+    const remaining = rest.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
+    if (
+      /\b\d{1,2}\b(?!:)/.test(remaining.replace(/\d{1,2}:\d{2}/g, '')) ||
+      relative.length
+    )
+      return unclear;
+    if (day >= 0 && target.getUTCDay() !== day)
+      return {
+        problem: 'El día de la semana y la fecha no coinciden.',
+        rest: text,
+      };
+    return { date: target.toISOString().slice(0, 10), rest: remaining };
+  }
   let offset: number;
-  if (/\bhoy\b/.test(text)) offset = 0;
-  else if (/\bmanana\b/.test(text.replace(/\b(?:por|en|de) la manana\b/g, '')))
-    offset = text.includes('pasado manana') ? 2 : 1;
+  if (relative.length)
+    offset = relative[0] === 'hoy' ? 0 : relative[0] === 'manana' ? 1 : 2;
   else if (day >= 0) offset = (day - now.getUTCDay() + 7) % 7 || 7;
-  else return;
+  else return { rest: text };
   now.setUTCDate(now.getUTCDate() + offset);
-  return now.toISOString().slice(0, 10);
+  if (day >= 0 && now.getUTCDay() !== day) return unclear;
+  return { date: now.toISOString().slice(0, 10), rest };
+}
+
+export function requestDate(text: string, zone: string) {
+  return dateQuery(text, zone).date;
 }
 
 export function describe(item: ServiceResponseDto, currency?: string) {

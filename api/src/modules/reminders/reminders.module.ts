@@ -13,6 +13,7 @@ import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { RemindersService } from './reminders.service';
 import { RemindersController } from './reminders.controller';
 import { ReminderHistory } from './reminder-history';
+import { ReminderTemplate } from './reminder-template';
 
 type Task = { id: string } | Record<string, never>;
 const name = 'dental-reminders';
@@ -26,6 +27,7 @@ export class RemindersQueue implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     private readonly config: ConfigService<Environment, true>,
     private readonly service: RemindersService,
+    private readonly template: ReminderTemplate,
   ) {}
 
   onApplicationBootstrap() {
@@ -37,6 +39,7 @@ export class RemindersQueue implements OnApplicationBootstrap, OnModuleDestroy {
       maxRetriesPerRequest: null,
     };
     const queue = (this.queue = new Queue<Task>(name, { connection }));
+    this.template.useCache(() => queue.client);
     const error = () =>
       this.log.error('Error de conexión con la cola de recordatorios.');
     queue.on('error', error);
@@ -89,6 +92,11 @@ export class RemindersQueue implements OnApplicationBootstrap, OnModuleDestroy {
 @Module({
   imports: [PrismaModule, WhatsAppModule],
   controllers: [RemindersController],
-  providers: [RemindersService, RemindersQueue, ReminderHistory],
+  providers: [
+    RemindersService,
+    RemindersQueue,
+    ReminderHistory,
+    ReminderTemplate,
+  ],
 })
 export class RemindersModule {}
