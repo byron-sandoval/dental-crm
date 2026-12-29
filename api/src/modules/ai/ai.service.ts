@@ -20,7 +20,7 @@ import {
   bookingIndex,
   describe,
   publicTerms,
-  requestDate,
+  dateQuery,
   weekdayReply,
   missingOffer,
   reservationTime,
@@ -135,7 +135,9 @@ export class AiService {
     const transfer = () => say(settings.mensaje_transferencia, true);
     const unknown = () => say(settings.mensaje_sin_respuesta);
     const text = normalize(message);
-    const query = interpretQuery(text);
+    const query = interpretQuery(
+      normalize(message.replace(/(\d)\/(?=\d)/g, '$1-')),
+    );
     const welcome = () =>
       say(
         welcomeTemplate(settings.mensaje_bienvenida).replaceAll(
@@ -187,7 +189,8 @@ export class AiService {
       (item) =>
         (previous.includes(describe(item, clinic?.moneda)) &&
           previous.includes('¿Para qué día')) ||
-        previous === datePrompt(item.nombre) ||
+        previous.endsWith(datePrompt(item.nombre)) ||
+        previous.endsWith('¿Qué fecha preferís para ' + item.nombre + '?') ||
         previousDates(previous, item.nombre, year) ||
         previousBooking(previous, item.nombre, item.duracion_minutos, year),
     );
@@ -206,12 +209,29 @@ export class AiService {
         text,
       );
     const weekday = context && weekdayReply(query);
-    let date =
-      clinic?.zona_horaria &&
-      requestDate(weekday ?? query, clinic.zona_horaria);
     const dates = context && previousDates(previous, context.nombre, year);
+    const option =
+      (booking || dates) && /^(?:el |la |opcion )?[1-5]$/.test(text);
+    const calendar =
+      clinic?.zona_horaria && !option
+        ? dateQuery(
+            weekday ?? query,
+            clinic.zona_horaria,
+            !!context && !booking && !dates,
+          )
+        : undefined;
+    let date = calendar?.date;
+    if (calendar?.problem) {
+      return say(
+        calendar.problem +
+          (context
+            ? ' ¿Qué fecha preferís para ' + context.nombre + '?'
+            : ' ¿Me indicás el día y el mes?'),
+      );
+    }
     if (context && dates) {
-      const selected = pickDate(text, dates, year);
+      const selected =
+        date && /\d/.test(query) ? undefined : pickDate(text, dates, year);
       if (selected || anotherDay) {
         if (!settings.permite_reservar || !context.permite_reserva_ia)
           return transfer();
@@ -240,6 +260,35 @@ export class AiService {
     if (booking && context) {
       if (!settings.permite_reservar || !context.permite_reserva_ia)
         return transfer();
+      if (
+        /^(?:dale |pues |mejor |dejame(?:la)? |en |por |la )*(?:manana|mananita|tarde)$/.test(
+          query,
+        ) &&
+        /\b(?:mananita|tarde|la manana)$/.test(query)
+      ) {
+        const morning = !query.endsWith('tarde');
+        const available = await this.slots.search(
+          context.id,
+          booking.date,
+          patient,
+        );
+        if (available.kind === 'schedule' && available.times.length) {
+          const times = available.times.filter((t) =>
+            morning ? t < '12:00' : t >= '12:00',
+          );
+          if (!times.length)
+            return say(
+              'No hay cupos en ese turno. ' + datePrompt(context.nombre),
+            );
+          return suggestions(
+            context,
+            booking.date,
+            { ...available, times },
+            { year },
+          );
+        }
+        return suggestions(context, booking.date, available, { year });
+      }
       if (booking.confirm && yes) {
         const time = booking.times[0];
         if (!chat)
@@ -321,7 +370,17 @@ export class AiService {
     const followup =
       context &&
       (date || /^(si|si por favor|dale|claro|por favor)$/.test(text));
-    const terms = chat ? publicTerms(query, [...questions, ...names]) : query;
+    if (
+      context &&
+      /^(?:y )?(?:cuanto (?:dura|cuesta|vale|sale|cobran)|que precio tiene|precio|duracion)(?: eso| ese servicio)?$/.test(
+        query,
+      )
+    ) {
+      return say(
+        describe(context, clinic?.moneda) + ' ' + datePrompt(context.nombre),
+      );
+    }
+    const terms = publicTerms(query, [...questions, ...names]);
     if (!terms && !followup)
       return context && previous.includes('¿Para qué día')
         ? say(datePrompt(context.nombre))
@@ -332,10 +391,11 @@ export class AiService {
         : bookingIndex(query, names);
     const continuedIndex =
       followup &&
-      (weekday ?? query)
+      (calendar?.rest ?? weekday ?? query)
         .split(' ')
+        .filter(Boolean)
         .every((word) =>
-          /^(si|para|el|por|favor|dia|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana|pasado|dale|claro|\d{4}-\d{2}-\d{2})$/.test(
+          /^(si|para|el|por|favor|dia|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana|pasado|dale|claro|gracias|mejor|ps|pues|otro|este|proximo|tenes|tienen|hay|cupo|cupos|disponibilidad|horarios|libre|disponible|quiero|fecha|la|en|a|las|\d{1,2}:\d{2})$/.test(
             word,
           ),
         )

@@ -16,6 +16,13 @@ describe('Fechas de reserva en Managua', () => {
     ['próximo domingo', '2027-01-03'],
     ['domingo por la mañana', '2027-01-03'],
     ['por la mañana', undefined],
+    ['el 5 de enero', '2027-01-05'],
+    ['el 5', '2027-01-05'],
+    ['el 31 de febrero', undefined],
+    ['2027-02-29', undefined],
+    ['opción 2', undefined],
+    ['a las 8:30', undefined],
+    ['viernes o sábado', undefined],
   ])('interpreta %s', (text, expected) => {
     expect(requestDate(normalize(text), 'America/Managua')).toBe(expected);
   });
