@@ -3,7 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { WhatsAppMessagesService } from '../whatsapp/whatsapp-messages.service';
 import { ConfirmationService } from './confirmation.service';
 
-describe('Confirmación del día', () => {
+describe('Confirmación de citas por WhatsApp', () => {
   const now = new Date('2026-12-25T16:00Z');
   const visit = {
     id: 'id',
@@ -72,12 +72,23 @@ describe('Confirmación del día', () => {
       }),
     );
   });
-  it('omite mañana y citas pasadas', async () => {
-    for (const fecha_inicio of [
-      new Date('2026-12-26T06:00Z'),
-      new Date('2026-12-25T15:00Z'),
-    ])
-      await service.notify({ ...visit, fecha_inicio });
+  it.each([
+    ['2026-12-26T15:15Z', '26 de diciembre de 2026'],
+    ['2027-01-06T15:15Z', '6 de enero de 2027'],
+  ])('envía una sola confirmación para el %s', async (start, date) => {
+    await service.notify({ ...visit, fecha_inicio: new Date(start) });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledWith(
+      { id: 'msg', phone: '50588888888' },
+      expect.stringContaining(date),
+    );
+  });
+  it('omite citas pasadas', async () => {
+    await service.notify({
+      ...visit,
+      fecha_inicio: new Date('2026-12-25T15:00Z'),
+    });
     expect(create).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
   });
